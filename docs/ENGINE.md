@@ -24,10 +24,11 @@ The build writes the engine as an ordinary npm package (`dist/engine`) and its t
 
 `--ignore-scripts` means no package's install script runs. Ninerr needs none: the one native module it uses on Windows, koffi, ships its prebuilt binaries.
 
-## 3. Check the setup
+## 3. Check the setup & run `<60s` quickstart
 
 ```sh
 ninerr doctor
+ninerr quickstart ./ninerr-quickstart --domain enterprise-saas --format tsx
 ```
 
 `doctor` checks three things:
@@ -35,11 +36,15 @@ ninerr doctor
 - the projects folder (`--projects <folder>`, or `NINERR_PROJECTS`, or "Ninerr Projects" in your home folder), which must be one only you can change;
 - the engine itself, end to end: it creates a project in a scratch folder, designs in it and writes a preview.
 
-Each failed check says what to do. At the end, `doctor` prints the exact command and arguments an MCP client needs on this computer.
+Each failed check says what to do. At the end, `doctor` prints the exact command and arguments an MCP client needs on this computer. `ninerr quickstart` creates a domain-seeded design system project, instantiates accessible native components, runs static Taste & system audits, and exports HTML preview + code offline in under 1 second.
 
 ## 4. Connect your agent
 
-`docs/MCP_CLIENTS.md` has each client's template, and the acceptance check to run with each one.
+`docs/MCP_CLIENTS.md` has each client's template and the acceptance check to run with each one. You can generate or safely merge client configurations and install Ninerr's official skills directly with `ninerr connect`:
+
+```sh
+ninerr connect <codex|claude|opencode|antigravity|cursor|gemini|zain|sdk|all> --install-skills .agents/skills
+```
 
 Give your client an MCP server named `ninerr`. Use the command and arguments `ninerr doctor` printed: the absolute path of Node.js, then the absolute path of `bin/ninerr.mjs`, `mcp` and `--projects <folder>`. That form works everywhere. On Windows, the `ninerr` command is a `.cmd` file, which some clients cannot start without a shell. On macOS and Linux, `ninerr` with the arguments `mcp` also works.
 
@@ -83,7 +88,16 @@ Ask your agent, for example: "Create a pricing page with Ninerr and give me an H
 
 Every change is in the project's history, attributed to the agent, and the agent can undo its own. Deleting asks you first, in the client. A client that cannot ask is refused.
 
-## 6. Uninstall
+## 6. Upgrade and uninstall
+
+To upgrade to a newer engine tarball without affecting your saved projects:
+
+```sh
+npm install -g --ignore-scripts dist/ninerr-0.1.0.tgz
+ninerr doctor
+```
+
+To uninstall the CLI and headless MCP server:
 
 ```sh
 npm uninstall -g ninerr

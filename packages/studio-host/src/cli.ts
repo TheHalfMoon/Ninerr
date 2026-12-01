@@ -1,11 +1,12 @@
 // Extended Ninerr CLI subcommands dispatched from bin/ninerr.mjs (`ninerr design ...`,
 // `ninerr motion ...`, `ninerr components ...`, `ninerr tokens ...`, and subsequent product commands).
 // Pure local execution, zero network.
-import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readSync, realpathSync } from "node:fs";
+import { closeSync, constants, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readSync, realpathSync } from "node:fs";
 import { basename, dirname, join, parse as parsePath, resolve } from "node:path";
 import { randomUUID } from "node:crypto";
 import {
   NINERR_COMPONENT_CATEGORIES,
+  buildComponentOperations,
   getNinerrComponent,
   searchNinerrComponents,
 } from "@ninerr/component-sources";
@@ -26,8 +27,9 @@ import {
   planDesignDirections,
   renderSkillMarkdown,
 } from "@ninerr/design-intelligence";
-import { compileTokens, createDocument } from "@ninerr/document-model";
-import { createProject, openProject } from "@ninerr/persistence";
+import { compileTokens, createDocument, newDesignSystemProps, setToken } from "@ninerr/document-model";
+import { applyTransaction } from "@ninerr/history";
+import { LEGACY_PROJECT_DIRECTORY, createProject, openProject } from "@ninerr/persistence";
 import {
   STANDARD_VIEWPORTS,
   buildCritiqueReport,
@@ -37,7 +39,7 @@ import {
 } from "@ninerr/vision";
 import { BENCHMARK_CATEGORIES, BENCHMARK_RUBRIC, runBenchmarkSuite } from "./benchmark.ts";
 import { exportAstro, exportHtml, exportJsx, exportSvelte, exportTailwind, exportVue } from "./code.ts";
-import { auditDesignSystem, planRegistryItemUpdate } from "./design-system-ops.ts";
+import { auditDesignSystem, compileBreakpointsStylesheet, planRegistryItemUpdate } from "./design-system-ops.ts";
 import { resolveProjectsFolder } from "./projects-folder.ts";
 import { analyzeCodebase, applyRedesignPlan, assertNoSymlinkPath, assertWorkspaceRoot, planRedesign, rollbackRedesign } from "./redesign.ts";
 import { captureUrlReferenceMetrics, createLocalReferencePack, ensureRealDirectory, extractPatternsFromSource, listLocalReferencePacks, validatePackFileName, writeLocalReferencePack } from "./research.ts";
@@ -51,9 +53,185 @@ export interface CliRunOptions {
   stderr?: (text: string) => void;
 }
 
-export const EXTENDED_CLI_COMMANDS = Object.freeze(["design", "motion", "components", "tokens", "preview", "critique", "audit", "improve", "redesign", "init", "connect", "export", "research", "benchmark"]);
+export const EXTENDED_CLI_COMMANDS = Object.freeze(["design", "motion", "components", "tokens", "preview", "critique", "audit", "improve", "redesign", "init", "quickstart", "connect", "export", "research", "benchmark"]);
 const BOOLEAN_FLAGS = new Set(["json", "help", "allow-ambient", "vision", "dry-run", "reduced-motion", "force", "allow-network", "replace"]);
 const MAX_CLI_FILE_BYTES = 2 * 1024 * 1024;
+const FORBIDDEN_OBJECT_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
+function validateOutputFileTarget(rawOpt: string, flagLabel = "--out"): string {
+  if (/[\u0000-\u001f\u007f]/u.test(rawOpt)) {
+    throw new Error(`${flagLabel} ${JSON.stringify(rawOpt)} contains control characters`);
+  }
+  const resolvedOut = assertNoSymlinkPath(resolve(rawOpt), `${flagLabel} path`);
+  const parsed = parsePath(resolvedOut);
+  const tail = resolvedOut.slice(parsed.root.length);
+  const segments = tail.split(/[/\\]+/u).filter(Boolean);
+  if (segments.length === 0) {
+    throw new Error(`${flagLabel} ${JSON.stringify(rawOpt)} must name a file`);
+  }
+  for (const seg of segments) {
+    if (/[<>:"|?*]/u.test(seg)) {
+      throw new Error(`${flagLabel} ${JSON.stringify(rawOpt)} contains forbidden path characters`);
+    }
+    if (/[ .]$/u.test(seg)) {
+      throw new Error(`${flagLabel} ${JSON.stringify(rawOpt)} must not have segments ending in a dot or space`);
+    }
+    if (/^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:[\s.]|$)/iu.test(seg)) {
+      throw new Error(`${flagLabel} ${JSON.stringify(rawOpt)} uses a reserved device name`);
+    }
+  }
+  return resolvedOut;
+}
+
+function checkLeafFileWritable(
+  filePath: string,
+  rawOpt: string,
+  replace: boolean,
+  commandLabel: string,
+  flagLabel = "--out",
+): string | null {
+  let existing = null;
+  try { existing = lstatSync(filePath); } catch (e) { if ((e as NodeJS.ErrnoException)?.code !== "ENOENT") throw e; }
+  if (existing !== null) {
+    if (existing.isSymbolicLink() || !existing.isFile()) {
+      throw new Error(`${flagLabel} ${JSON.stringify(rawOpt)} must be a regular non-symlink file`);
+    }
+    if (!replace) {
+      return `${commandLabel}: ${filePath} already exists (pass --replace to overwrite)\n`;
+    }
+  }
+  return null;
+}
+
+function assertSafeJsonObject(value: unknown, label: string): Record<string, unknown> {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error(`${label} must contain a JSON object`);
+  }
+  for (const key of Object.keys(value)) {
+    if (FORBIDDEN_OBJECT_KEYS.has(key)) {
+      throw new Error(`${label} contains disallowed key ${JSON.stringify(key)}`);
+    }
+  }
+  return value as Record<string, unknown>;
+}
+
+function buildDomainSeededDocument({
+  title,
+  domain,
+  themePreference = "system",
+  documentId = `doc-${randomUUID().slice(0, 12)}`,
+}: {
+  title: string;
+  domain: string;
+  themePreference?: "light" | "dark" | "system";
+  documentId?: string;
+}) {
+  if (!ARCHETYPE_IDS.includes(domain as any)) {
+    throw new Error(`unknown domain ${JSON.stringify(domain)} (choose ${ARCHETYPE_IDS.join(", ")})`);
+  }
+  const planned = planDesignDirections({
+    domain,
+    productName: title,
+    density: DOMAIN_ARCHETYPES[domain as keyof typeof DOMAIN_ARCHETYPES]?.defaultDensity ?? "balanced",
+    themePreference,
+  });
+  const dir = planned.directions[0];
+  const dsProps = newDesignSystemProps();
+  dsProps.collections = [{
+    id: "theme",
+    name: "Theme",
+    modes: [{ id: "light", name: "Light" }, { id: "dark", name: "Dark" }],
+    defaultMode: themePreference === "dark" ? "dark" : "light",
+  }];
+  dsProps.brief = {
+    domain,
+    productName: title,
+    density: DOMAIN_ARCHETYPES[domain as keyof typeof DOMAIN_ARCHETYPES]?.defaultDensity ?? "balanced",
+    themePreference,
+    aestheticDirection: dir.name,
+  };
+  dsProps.breakpoints = [
+    { id: "mobile", name: "Mobile", maxWidth: 640 },
+    { id: "desktop", name: "Desktop", minWidth: 1024 },
+  ];
+  const bpCss = compileBreakpointsStylesheet(
+    dsProps.breakpoints,
+    {
+      mobile: "[data-ninerr-page] { padding: 16px; gap: 16px; }",
+      desktop: "[data-ninerr-page] { padding: 32px; gap: 24px; }",
+    },
+  );
+  let doc = createDocument({
+    id: documentId,
+    name: title,
+    nodes: [
+      { id: "ds-main", type: "design-system", props: dsProps },
+      {
+        id: "frame-root",
+        type: "frame",
+        props: {
+          name: title,
+          tag: "main",
+          style: {
+            width: "100%",
+            "max-width": "1200px",
+            margin: "0 auto",
+            padding: "24px",
+            display: "flex",
+            "flex-direction": "column",
+            gap: "24px",
+            background: "var(--bg-canvas)",
+            color: "var(--text-primary)",
+            "font-family": "var(--font-body)",
+          },
+          stylesheet: bpCss,
+        },
+        children: [],
+      },
+    ],
+  });
+  let txSeq = 0;
+  const applyOps = (ops: any[]) => {
+    if (!Array.isArray(ops) || ops.length === 0) return;
+    txSeq += 1;
+    doc = applyTransaction(doc, {
+      id: `cli-init-tx-${txSeq}`,
+      actor: "ninerr-cli",
+      operations: ops,
+    }).document;
+  };
+  for (const tok of dir.tokens) {
+    applyOps(setToken(doc, {
+      name: tok.name,
+      type: tok.type,
+      collection: "theme",
+      values: { light: tok.light, dark: tok.dark ?? tok.light },
+      ...(tok.description ? { description: tok.description } : {}),
+    }));
+  }
+  return { doc, applyOps, direction: dir.name, tokenCount: dir.tokens.length };
+}
+
+function formatDocumentExport(doc: any, targetId: string, format: string): { text: string; componentName: string; layers: number } {
+  if (format === "html") {
+    const res = exportHtml(doc, targetId);
+    return { text: res.html, componentName: res.componentName, layers: res.layers };
+  }
+  if (format === "vue" || format === "svelte" || format === "astro") {
+    const res = format === "vue" ? exportVue(doc, targetId) : format === "svelte" ? exportSvelte(doc, targetId) : exportAstro(doc, targetId);
+    return { text: res.code, componentName: res.componentName, layers: res.layers };
+  }
+  const res = format === "tailwind" ? exportTailwind(doc, targetId) : exportJsx(doc, targetId);
+  const emitted = format === "tsx"
+    ? `import type React from "react";\n\n${res.code.replace(/^(export function [A-Za-z0-9_]+\(\)) \{/mu, "$1: React.JSX.Element {")}`
+    : res.code;
+  const css = [res.tokens, res.stylesheet].filter((p): p is string => typeof p === "string" && p !== "").join("\n");
+  return {
+    text: css === "" ? emitted : `${emitted}\n\n/* Its stylesheet:\n${css.replace(/\*\//gu, "* /")}\n*/\n`,
+    componentName: res.componentName,
+    layers: res.layers,
+  };
+}
 
 function readBoundedTextFile(filePath: string, commandLabel: string): string {
   try {
@@ -838,7 +1016,7 @@ export async function runCliCommand(command: string, args: string[], options: Cl
       if (flags.help === true || positionals[0] === "help") {
         out([
           "Ninerr Project Initialization CLI:",
-          "  ninerr init [<project-folder>] [--name <title>] [--json]",
+          "  ninerr init [<project-folder>] [--name <title>] [--domain <archetype>] [--theme light|dark|system] [--json]",
         ].join("\n") + "\n");
         return 0;
       }
@@ -848,33 +1026,196 @@ export async function runCliCommand(command: string, args: string[], options: Cl
         err("ninerr init: choose a project subfolder, not the filesystem root\n");
         return 2;
       }
+      const domainOpt = requireFlagValue("domain");
+      const themeOpt = requireFlagValue("theme") ?? "system";
+      if (!["light", "dark", "system"].includes(themeOpt)) {
+        err("ninerr init: --theme must be light, dark, or system\n");
+        return 2;
+      }
       const targetDir = ensureRealDirectory(resolvedTarget, "project directory");
       const rawTitle = requireFlagValue("name") ?? (basename(targetDir) || "Ninerr Project");
       const title = rawTitle.slice(0, 200);
       const projectId = `proj-${randomUUID().slice(0, 12)}`;
       const documentId = `doc-${randomUUID().slice(0, 12)}`;
       const now = new Date().toISOString();
-      const doc = createDocument({
-        id: documentId,
-        name: title,
-        nodes: [{ id: "frame-root", type: "frame", props: { name: title, tag: "main", style: { width: "1280px", "min-height": "720px", background: "#ffffff" } } }],
-      });
+      let seededDirection: string | undefined;
+      let doc: any;
+      if (domainOpt !== undefined) {
+        const seeded = buildDomainSeededDocument({
+          title,
+          domain: domainOpt,
+          themePreference: themeOpt as "light" | "dark" | "system",
+          documentId,
+        });
+        doc = seeded.doc;
+        seededDirection = seeded.direction;
+      } else {
+        doc = createDocument({
+          id: documentId,
+          name: title,
+          nodes: [{ id: "frame-root", type: "frame", props: { name: title, tag: "main", style: { width: "1280px", "min-height": "720px", background: "#ffffff" } } }],
+        });
+      }
       createProject(targetDir, { projectId, document: doc, createdAt: now });
       if (asJson) {
-        out(`${JSON.stringify({ projectDir: targetDir, projectId, documentId, title, createdAt: now }, null, 2)}\n`);
+        out(`${JSON.stringify({
+          projectDir: targetDir,
+          projectId,
+          documentId,
+          title,
+          ...(domainOpt !== undefined ? { domain: domainOpt, direction: seededDirection } : {}),
+          createdAt: now,
+        }, null, 2)}\n`);
       } else {
-        out(`Initialized Ninerr project "${title}" in ${targetDir}\n`);
+        out(`Initialized Ninerr project "${title}" in ${targetDir}${seededDirection ? ` (domain=${domainOpt}, direction=${seededDirection})` : ""}\n`);
+      }
+      return 0;
+    }
+
+    if (command === "quickstart") {
+      if (flags.help === true || positionals[0] === "help") {
+        out([
+          "Ninerr Quickstart CLI (<60s from install to inspected design + multi-framework code):",
+          "  ninerr quickstart [<project-folder>] [--domain <archetype>] [--name <title>] [--format <html|jsx|tsx|tailwind|vue|svelte|astro>] [--theme light|dark|system] [--json]",
+        ].join("\n") + "\n");
+        return 0;
+      }
+      const t0 = performance.now();
+      const targetArg = positionals[0] ?? "ninerr-quickstart";
+      const resolvedTarget = resolve(targetArg);
+      if (dirname(resolvedTarget) === resolvedTarget) {
+        err("ninerr quickstart: choose a project subfolder, not the filesystem root\n");
+        return 2;
+      }
+      const domain = requireFlagValue("domain") ?? "enterprise-saas";
+      const themeOpt = requireFlagValue("theme") ?? "system";
+      if (!["light", "dark", "system"].includes(themeOpt)) {
+        err("ninerr quickstart: --theme must be light, dark, or system\n");
+        return 2;
+      }
+      const format = requireFlagValue("format") ?? "tsx";
+      const QUICKSTART_FORMATS = ["html", "jsx", "tsx", "tailwind", "vue", "svelte", "astro"];
+      if (!QUICKSTART_FORMATS.includes(format)) {
+        err(`ninerr quickstart: unsupported --format ${JSON.stringify(format)} (use ${QUICKSTART_FORMATS.join(", ")})\n`);
+        return 2;
+      }
+      const targetDir = ensureRealDirectory(resolvedTarget, "quickstart project directory");
+      const existingProject =
+        existsSync(join(targetDir, "project.json")) ||
+        existsSync(join(targetDir, ".ninerr")) ||
+        existsSync(join(targetDir, LEGACY_PROJECT_DIRECTORY));
+      if (existingProject) {
+        err(`ninerr quickstart: ${targetDir} already contains a project (choose a fresh folder)\n`);
+        return 2;
+      }
+      const rawTitle = requireFlagValue("name") ?? `${DOMAIN_ARCHETYPES[domain as keyof typeof DOMAIN_ARCHETYPES]?.title ?? "Ninerr"} Workspace`;
+      const title = rawTitle.slice(0, 200);
+      const projectId = `proj-${randomUUID().slice(0, 12)}`;
+      const documentId = `doc-${randomUUID().slice(0, 12)}`;
+      const now = new Date().toISOString();
+      const seeded = buildDomainSeededDocument({
+        title,
+        domain,
+        themePreference: themeOpt as "light" | "dark" | "system",
+        documentId,
+      });
+      let doc = seeded.doc;
+      for (let i = 0; i < 3; i += 1) {
+        const compId = (["navbar", "hero-section", "feature-grid"] as const)[i];
+        const built = buildComponentOperations(compId, {
+          parentId: "frame-root",
+          insertIndex: doc.nodes["frame-root"].children.length,
+          idPrefix: `qs${i}`,
+        });
+        doc = applyTransaction(doc, {
+          id: `cli-qs-cmp-${i}`,
+          actor: "ninerr-cli",
+          operations: built.operations,
+        }).document;
+      }
+      const taste = evaluateTaste(doc, { rootId: "frame-root" });
+      const sysAudit = auditDesignSystem(doc);
+
+      const exportsDir = ensureRealDirectory(join(targetDir, "exports"), "quickstart exports directory");
+      const htmlPath = assertNoSymlinkPath(join(exportsDir, "preview.html"), "quickstart html export");
+      const htmlConflict = checkLeafFileWritable(htmlPath, htmlPath, false, "ninerr quickstart", "export");
+      if (htmlConflict !== null) {
+        err(htmlConflict);
+        return 2;
+      }
+      const htmlOut = formatDocumentExport(doc, "frame-root", "html");
+      const extByFormat: Record<string, string> = {
+        html: "html",
+        jsx: "jsx",
+        tsx: "tsx",
+        tailwind: "tsx",
+        vue: "vue",
+        svelte: "svelte",
+        astro: "astro",
+      };
+      const codeOut = format === "html" ? htmlOut : formatDocumentExport(doc, "frame-root", format);
+      const codePath = format === "html"
+        ? htmlPath
+        : assertNoSymlinkPath(join(exportsDir, `QuickstartView.${extByFormat[format]}`), "quickstart code export");
+      if (format !== "html") {
+        const codeConflict = checkLeafFileWritable(codePath, codePath, false, "ninerr quickstart", "export");
+        if (codeConflict !== null) {
+          err(codeConflict);
+          return 2;
+        }
+      }
+
+      createProject(targetDir, { projectId, document: doc, createdAt: now });
+      writeTrustedFile(htmlPath, htmlOut.text);
+      if (format !== "html") {
+        writeTrustedFile(codePath, codeOut.text);
+      }
+
+      const durationMs = Math.round((performance.now() - t0) * 10) / 10;
+      const payload = {
+        projectDir: targetDir,
+        projectId,
+        documentId,
+        title,
+        domain,
+        direction: seeded.direction,
+        format,
+        durationMs,
+        within60s: durationMs < 60_000,
+        exports: {
+          html: htmlPath,
+          code: codePath,
+        },
+        summary: {
+          nodes: Object.keys(doc.nodes).length,
+          tokens: seeded.tokenCount,
+          tasteFindings: taste.findings.length,
+          systemErrors: sysAudit.summary.errors,
+          systemWarnings: sysAudit.summary.warnings,
+        },
+        createdAt: now,
+      };
+      if (asJson) {
+        out(`${JSON.stringify(payload, null, 2)}\n`);
+      } else {
+        out(`Ninerr Quickstart complete in ${durationMs}ms (domain=${domain}, direction="${seeded.direction}")\n`);
+        out(`  Project: ${targetDir} (${payload.summary.nodes} nodes, ${payload.summary.tokens} tokens)\n`);
+        out(`  Preview: ${htmlPath}\n`);
+        if (format !== "html") out(`  Code:    ${codePath} (${format})\n`);
+        out(`  Checks:  system errors=${payload.summary.systemErrors}, warnings=${payload.summary.systemWarnings}, taste notes=${payload.summary.tasteFindings}\n`);
       }
       return 0;
     }
 
     if (command === "connect") {
       const target = positionals[0];
-      const CLIENTS = ["codex", "claude", "opencode", "cursor", "gemini", "all"] as const;
+      const CLASSIC_CLIENTS = ["codex", "claude", "opencode", "cursor", "gemini"] as const;
+      const EXTENDED_CLIENTS = ["antigravity", "zain", "sdk"] as const;
+      const CLIENTS = [...CLASSIC_CLIENTS, ...EXTENDED_CLIENTS, "all"] as const;
       if (!target || target === "help" || flags.help === true) {
         out([
-          "Ninerr Connect CLI (MCP client config & official skill pack installer):",
-          "  ninerr connect <codex|claude|opencode|cursor|gemini|all> [--projects <folder>] [--workspace <folder>] [--install-skills <dir>] [--json]",
+          "Ninerr Connect CLI (universal MCP client config, SDK snippet & skill pack installer):",
+          `  ninerr connect <${CLIENTS.join("|")}> [--projects <folder>] [--workspace <folder>] [--install-skills <dir>] [--write-config <file>] [--replace] [--json]`,
         ].join("\n") + "\n");
         return 0;
       }
@@ -891,35 +1232,120 @@ export async function runCliCommand(command: string, args: string[], options: Cl
       const mcpArgs = [ninerrBin, "mcp", "--projects", projectsRoot, ...(workspaceRoot ? ["--workspace", workspaceRoot] : [])];
 
       const tomlQuote = (s: string) => JSON.stringify(s);
-      const configs: Record<string, { fileHint: string; format: "toml" | "json"; snippet: string }> = {
+      const stdioEntry = { command: nodeBin, args: mcpArgs };
+      const configs: Record<string, { fileHint: string; format: "toml" | "json" | "esm"; snippet: string }> = {
         codex: {
           fileHint: "~/.codex/config.toml",
           format: "toml",
-          snippet: `[mcp_servers.ninerr]\ncommand = ${tomlQuote(nodeBin)}\nargs = [${mcpArgs.map(tomlQuote).join(", ")}]\n`,
+          snippet: `[mcp_servers.ninerr]\ncommand = ${tomlQuote(nodeBin)}\nargs = [${mcpArgs.map(tomlQuote).join(", ")}]\nstartup_timeout_sec = 20\ntool_timeout_sec = 150\n`,
         },
         claude: {
           fileHint: ".mcp.json (or claude mcp add-json ninerr ...)",
           format: "json",
-          snippet: `${JSON.stringify({ mcpServers: { ninerr: { command: nodeBin, args: mcpArgs } } }, null, 2)}\n`,
+          snippet: `${JSON.stringify({ mcpServers: { ninerr: stdioEntry } }, null, 2)}\n`,
         },
         opencode: {
           fileHint: "opencode.json",
           format: "json",
-          snippet: `${JSON.stringify({ mcp: { ninerr: { type: "local", command: [nodeBin, ...mcpArgs] } } }, null, 2)}\n`,
+          snippet: `${JSON.stringify({ mcp: { ninerr: { type: "local", command: [nodeBin, ...mcpArgs], enabled: true } } }, null, 2)}\n`,
         },
         cursor: {
           fileHint: ".cursor/mcp.json",
           format: "json",
-          snippet: `${JSON.stringify({ mcpServers: { ninerr: { command: nodeBin, args: mcpArgs } } }, null, 2)}\n`,
+          snippet: `${JSON.stringify({ mcpServers: { ninerr: stdioEntry } }, null, 2)}\n`,
         },
         gemini: {
           fileHint: "~/.gemini/settings.json",
           format: "json",
-          snippet: `${JSON.stringify({ mcpServers: { ninerr: { command: nodeBin, args: mcpArgs } } }, null, 2)}\n`,
+          snippet: `${JSON.stringify({ mcpServers: { ninerr: stdioEntry } }, null, 2)}\n`,
+        },
+        antigravity: {
+          fileHint: "~/.gemini/config/mcp_config.json",
+          format: "json",
+          snippet: `${JSON.stringify({ mcpServers: { ninerr: stdioEntry } }, null, 2)}\n`,
+        },
+        zain: {
+          fileHint: ".mcp.json (Zain workbench workspace MCP & .agents/skills)",
+          format: "json",
+          snippet: `${JSON.stringify({ mcpServers: { ninerr: stdioEntry } }, null, 2)}\n`,
+        },
+        sdk: {
+          fileHint: "Node.js ESM (`ninerr` or `ninerr/sdk`)",
+          format: "esm",
+          snippet: [
+            'import { createDocument, exportHtml, planDesignDirections } from "ninerr/sdk";',
+            'const plan = planDesignDirections({ domain: "enterprise-saas", productName: "Workspace" });',
+            "// See docs/SDK.md for full zero-egress offline API.",
+            "",
+          ].join("\n"),
         },
       };
 
-      const selected = target === "all" ? Object.keys(configs) : [target];
+      const writeConfigOpt = requireFlagValue("write-config");
+      let writtenConfigPath: string | null = null;
+      if (writeConfigOpt !== undefined) {
+        if (target === "all" || target === "sdk") {
+          err("ninerr connect: --write-config requires a single concrete MCP client (not 'all' or 'sdk')\n");
+          return 2;
+        }
+        const validatedTarget = validateOutputFileTarget(writeConfigOpt, "--write-config");
+        const realParent = ensureRealDirectory(dirname(validatedTarget), "--write-config parent directory");
+        const finalConfigPath = join(realParent, basename(validatedTarget));
+        let nextText: string;
+        const leafStat = (() => {
+          try { return lstatSync(finalConfigPath); } catch (e) { if ((e as NodeJS.ErrnoException)?.code !== "ENOENT") throw e; return null; }
+        })();
+        if (leafStat !== null && (leafStat.isSymbolicLink() || !leafStat.isFile())) {
+          throw new Error(`--write-config ${JSON.stringify(writeConfigOpt)} must be a regular non-symlink file`);
+        }
+        const existingText = leafStat !== null ? readBoundedTextFile(finalConfigPath, "ninerr connect") : null;
+        if (configs[target].format === "toml") {
+          const sectionRe = /^\[mcp_servers\.ninerr\][\s\S]*?(?=^\[|\s*$)/mu;
+          if (existingText !== null) {
+            if (sectionRe.test(existingText)) {
+              if (flags.replace !== true) {
+                err(`ninerr connect: ${finalConfigPath} already defines [mcp_servers.ninerr] (pass --replace to overwrite)\n`);
+                return 2;
+              }
+              nextText = `${existingText.replace(sectionRe, configs[target].snippet.trimEnd()).trimEnd()}\n`;
+            } else {
+              nextText = existingText.trim() === "" ? configs[target].snippet : `${existingText.trimEnd()}\n\n${configs[target].snippet}`;
+            }
+          } else {
+            nextText = configs[target].snippet;
+          }
+        } else {
+          const parsedExisting = existingText !== null && existingText.trim() !== ""
+            ? assertSafeJsonObject(JSON.parse(existingText), `existing config ${finalConfigPath}`)
+            : {};
+          const rootKey = target === "opencode" ? "mcp" : "mcpServers";
+          const currentGroup = parsedExisting[rootKey] !== undefined
+            ? assertSafeJsonObject(parsedExisting[rootKey], `${finalConfigPath}.${rootKey}`)
+            : {};
+          if (Object.hasOwn(currentGroup, "ninerr") && flags.replace !== true) {
+            err(`ninerr connect: ${finalConfigPath} already defines ${rootKey}.ninerr (pass --replace to overwrite)\n`);
+            return 2;
+          }
+          const entryValue = target === "opencode"
+            ? { type: "local", command: [nodeBin, ...mcpArgs], enabled: true }
+            : stdioEntry;
+          const merged = {
+            ...parsedExisting,
+            [rootKey]: { ...currentGroup, ninerr: entryValue },
+          };
+          nextText = `${JSON.stringify(merged, null, 2)}\n`;
+        }
+        const postConflict = checkLeafFileWritable(finalConfigPath, writeConfigOpt, true, "ninerr connect", "--write-config");
+        if (postConflict !== null) {
+          err(postConflict);
+          return 2;
+        }
+        writeTrustedFile(finalConfigPath, nextText);
+        writtenConfigPath = finalConfigPath;
+      }
+
+      const selectedClassic = target === "all" ? [...CLASSIC_CLIENTS] : CLASSIC_CLIENTS.includes(target as any) ? [target] : [];
+      const selectedExtended = target === "all" ? [...EXTENDED_CLIENTS] : EXTENDED_CLIENTS.includes(target as any) ? [target] : [];
       const installedSkills: string[] = [];
       const installSkillsDir = requireFlagValue("install-skills");
       if (installSkillsDir !== undefined) {
@@ -939,17 +1365,25 @@ export async function runCliCommand(command: string, args: string[], options: Cl
       }
 
       if (asJson) {
+        const clientsPayload = target === "all"
+          ? Object.fromEntries(selectedClassic.map((name) => [name, configs[name]]))
+          : Object.fromEntries([target].map((name) => [name, configs[name]]));
         out(`${JSON.stringify({
           projectsRoot,
           ...(workspaceRoot ? { workspaceRoot } : {}),
           command: nodeBin,
           args: mcpArgs,
-          clients: Object.fromEntries(selected.map((name) => [name, configs[name]])),
+          clients: clientsPayload,
+          ...(target === "all" ? { extendedClients: Object.fromEntries(selectedExtended.map((name) => [name, configs[name]])) } : {}),
+          ...(writtenConfigPath !== null ? { writtenConfigPath } : {}),
           ...(installSkillsDir !== undefined ? { installedSkillsCount: installedSkills.length, installedSkills } : {}),
         }, null, 2)}\n`);
       } else {
-        for (const name of selected) {
+        for (const name of (target === "all" ? [...CLASSIC_CLIENTS, ...EXTENDED_CLIENTS] : [target])) {
           out(`=== ${name} (${configs[name].fileHint}) ===\n${configs[name].snippet}\n`);
+        }
+        if (writtenConfigPath !== null) {
+          out(`Wrote Ninerr MCP config to ${writtenConfigPath}\n`);
         }
         if (installSkillsDir !== undefined) {
           out(`Installed ${installedSkills.length} official Ninerr skills into ${resolve(installSkillsDir)}\n`);
@@ -994,45 +1428,29 @@ export async function runCliCommand(command: string, args: string[], options: Cl
             err("ninerr export: no exportable root layer found in project\n");
             return 2;
           }
-          if (format === "html") {
-            const res = exportHtml(doc, targetId);
-            ({ componentName, layers } = res);
-            text = res.html;
-          } else if (format === "vue" || format === "svelte" || format === "astro") {
-            const res = format === "vue" ? exportVue(doc, targetId) : format === "svelte" ? exportSvelte(doc, targetId) : exportAstro(doc, targetId);
-            ({ componentName, layers } = res);
-            text = res.code;
-          } else {
-            const res = format === "tailwind" ? exportTailwind(doc, targetId) : exportJsx(doc, targetId);
-            ({ componentName, layers } = res);
-            const emitted = format === "tsx"
-              ? `import type React from "react";\n\n${res.code.replace(/^(export function [A-Za-z0-9_]+\(\)) \{/mu, "$1: React.JSX.Element {")}`
-              : res.code;
-            const css = [res.tokens, res.stylesheet].filter((p): p is string => typeof p === "string" && p !== "").join("\n");
-            text = css === "" ? emitted : `${emitted}\n\n/* Its stylesheet:\n${css.replace(/\*\//gu, "* /")}\n*/\n`;
-          }
+          ({ text, componentName, layers } = formatDocumentExport(doc, targetId, format));
         }
 
         const outOpt = requireFlagValue("out");
         if (outOpt !== undefined) {
-          const target = assertNoSymlinkPath(resolve(outOpt), "--out path");
-          let existing = null;
-          try { existing = lstatSync(target); } catch (e) { if ((e as NodeJS.ErrnoException)?.code !== "ENOENT") throw e; }
-          if (existing !== null) {
-            if (existing.isSymbolicLink() || !existing.isFile()) {
-              throw new Error(`--out ${JSON.stringify(outOpt)} must be a regular non-symlink file`);
-            }
-            if (flags.replace !== true) {
-              err(`ninerr export: ${target} already exists (pass --replace to overwrite)\n`);
-              return 2;
-            }
+          const target = validateOutputFileTarget(outOpt, "--out");
+          const preConflict = checkLeafFileWritable(target, outOpt, flags.replace === true, "ninerr export");
+          if (preConflict !== null) {
+            err(preConflict);
+            return 2;
           }
-          ensureRealDirectory(dirname(target), "--out parent directory");
-          writeTrustedFile(target, text);
+          const realParent = ensureRealDirectory(dirname(target), "--out parent directory");
+          const finalOut = join(realParent, basename(target));
+          const postConflict = checkLeafFileWritable(finalOut, outOpt, flags.replace === true, "ninerr export");
+          if (postConflict !== null) {
+            err(postConflict);
+            return 2;
+          }
+          writeTrustedFile(finalOut, text);
           if (asJson) {
-            out(`${JSON.stringify({ path: target, format, componentName, layers, bytes: Buffer.byteLength(text, "utf8") }, null, 2)}\n`);
+            out(`${JSON.stringify({ path: finalOut, format, componentName, layers, bytes: Buffer.byteLength(text, "utf8") }, null, 2)}\n`);
           } else {
-            out(`Exported ${format} (${Buffer.byteLength(text, "utf8")} bytes) to ${target}\n`);
+            out(`Exported ${format} (${Buffer.byteLength(text, "utf8")} bytes) to ${finalOut}\n`);
           }
           return 0;
         }
@@ -1216,48 +1634,11 @@ export async function runCliCommand(command: string, args: string[], options: Cl
             return 2;
           }
         }
-        const validateOutputTarget = (rawOpt: string): string => {
-          if (/[\u0000-\u001f\u007f]/u.test(rawOpt)) {
-            throw new Error(`--out ${JSON.stringify(rawOpt)} contains control characters`);
-          }
-          const resolvedOut = assertNoSymlinkPath(resolve(rawOpt), "--out path");
-          const parsed = parsePath(resolvedOut);
-          const tail = resolvedOut.slice(parsed.root.length);
-          const segments = tail.split(/[/\\]+/u).filter(Boolean);
-          if (segments.length === 0) {
-            throw new Error(`--out ${JSON.stringify(rawOpt)} must name a file`);
-          }
-          for (const seg of segments) {
-            if (/[<>:"|?*]/u.test(seg)) {
-              throw new Error(`--out ${JSON.stringify(rawOpt)} contains forbidden path characters`);
-            }
-            if (/[ .]$/u.test(seg)) {
-              throw new Error(`--out ${JSON.stringify(rawOpt)} must not have segments ending in a dot or space`);
-            }
-            if (/^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:[\s.]|$)/iu.test(seg)) {
-              throw new Error(`--out ${JSON.stringify(rawOpt)} uses a reserved device name`);
-            }
-          }
-          return resolvedOut;
-        };
-        const assertLeafWritable = (filePath: string, rawOpt: string): string | null => {
-          let existing = null;
-          try { existing = lstatSync(filePath); } catch (e) { if ((e as NodeJS.ErrnoException)?.code !== "ENOENT") throw e; }
-          if (existing !== null) {
-            if (existing.isSymbolicLink() || !existing.isFile()) {
-              throw new Error(`--out ${JSON.stringify(rawOpt)} must be a regular non-symlink file`);
-            }
-            if (flags.replace !== true) {
-              return `ninerr benchmark: ${filePath} already exists (pass --replace to overwrite)\n`;
-            }
-          }
-          return null;
-        };
         const outOpt = requireFlagValue("out");
         let targetOut: string | null = null;
         if (outOpt !== undefined) {
-          targetOut = validateOutputTarget(outOpt);
-          const preConflict = assertLeafWritable(targetOut, outOpt);
+          targetOut = validateOutputFileTarget(outOpt, "--out");
+          const preConflict = checkLeafFileWritable(targetOut, outOpt, flags.replace === true, "ninerr benchmark");
           if (preConflict !== null) {
             err(preConflict);
             return 2;
@@ -1268,7 +1649,7 @@ export async function runCliCommand(command: string, args: string[], options: Cl
           const realParent = ensureRealDirectory(dirname(targetOut), "--out parent directory");
           targetOut = join(realParent, basename(targetOut));
           // Re-verify leaf symlink/file/overwrite guard right before writing to close TOCTOU window.
-          const postConflict = assertLeafWritable(targetOut, outOpt);
+          const postConflict = checkLeafFileWritable(targetOut, outOpt, flags.replace === true, "ninerr benchmark");
           if (postConflict !== null) {
             err(postConflict);
             return 2;

@@ -51,11 +51,45 @@ This form is the one OpenCode 2.3.0 ran in the recorded sessions (`docs/evidence
 
 ## Cursor
 
-Merge the entry from `docs/examples/mcp-clients/cursor.mcp.template.json` into `~/.cursor/mcp.json` (global) or `.cursor/mcp.json` (project).
+Merge the entry from `docs/examples/mcp-clients/cursor.mcp.template.json` into `~/.cursor/mcp.json` (global) or `.cursor/mcp.json` (project), or run:
+
+```sh
+ninerr connect cursor --write-config .cursor/mcp.json
+```
 
 ## Gemini CLI
 
-Merge the entry from `docs/examples/mcp-clients/gemini.settings.template.json` into `~/.gemini/settings.json` (user) or `.gemini/settings.json` (project). Keep `"trust": false`, so Gemini asks before each tool call as well.
+Merge the entry from `docs/examples/mcp-clients/gemini.settings.template.json` into `~/.gemini/settings.json` (user) or `.gemini/settings.json` (project). Keep `"trust": false` when prompting per tool call, or write the entry via:
+
+```sh
+ninerr connect gemini --write-config .gemini/settings.json
+```
+
+## Antigravity
+
+Merge `docs/examples/mcp-clients/antigravity.mcp_config.template.json` into `~/.gemini/config/mcp_config.json` (or install skills into `.agents/skills`):
+
+```sh
+ninerr connect antigravity --write-config ~/.gemini/config/mcp_config.json --install-skills .agents/skills
+```
+
+## Zain Workbench
+
+Merge `docs/examples/mcp-clients/zain.mcp.template.json` into your workspace `.mcp.json` and install Ninerr skills into `.agents/skills`:
+
+```sh
+ninerr connect zain --workspace . --write-config .mcp.json --install-skills .agents/skills
+```
+
+## Programmatic Local SDK & Effortless `<60s` Quickstart
+
+To embed Ninerr deterministically in Node.js without MCP overhead, see `docs/SDK.md` or print an ESM snippet via `ninerr connect sdk`.
+
+To go from installation to a domain-seeded design system, inspected components, and exported HTML + React/Tailwind/Vue/Svelte/Astro code in under one second locally:
+
+```sh
+ninerr quickstart ./my-app --domain enterprise-saas --format tsx
+```
 
 ## Other MCP clients
 
