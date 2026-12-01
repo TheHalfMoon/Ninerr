@@ -45,12 +45,43 @@ test("ninerr init --domain seeds a valid design-system brief, dual-mode tokens, 
     opened.close();
   }
 
-  // Invalid domain fails cleanly with exit code 2.
-  assert.equal(await runCliCommand("init", [join(dir, "bad"), "--domain", "nonexistent-domain"], {
+  // Invalid domain fails cleanly with exit code 2 and leaves no empty dir.
+  const badDir = join(dir, "bad");
+  assert.equal(await runCliCommand("init", [badDir, "--domain", "nonexistent-domain"], {
     version: "0.1.0",
     stdout: () => {},
     stderr: () => {},
   }), 2);
+  assert.equal(existsSync(badDir), false);
+
+  // Rejects >160-char titles, control/bidi chars, and trailing-dot or reserved names without creating dirs.
+  const longDir = join(dir, "long-title");
+  assert.equal(await runCliCommand("init", [longDir, "--name", "A".repeat(161)], {
+    version: "0.1.0",
+    stdout: () => {},
+    stderr: () => {},
+  }), 2);
+  assert.equal(existsSync(longDir), false);
+
+  const bidiDir = join(dir, "bidi-title");
+  assert.equal(await runCliCommand("init", [bidiDir, "--name", "Safe\u202EBad"], {
+    version: "0.1.0",
+    stdout: () => {},
+    stderr: () => {},
+  }), 2);
+  assert.equal(existsSync(bidiDir), false);
+
+  assert.equal(await runCliCommand("init", [join(dir, "con")], {
+    version: "0.1.0",
+    stdout: () => {},
+    stderr: () => {},
+  }), 2);
+  assert.equal(await runCliCommand("init", [join(dir, "trailing.")], {
+    version: "0.1.0",
+    stdout: () => {},
+    stderr: () => {},
+  }), 2);
+  assert.equal(existsSync(join(dir, "trailing")), false);
 }));
 
 test("ninerr quickstart completes under 60s, creates a valid project, exports HTML + code, and guards existing projects", async () => withTempDir(async (dir) => {
@@ -101,6 +132,23 @@ test("ninerr quickstart completes under 60s, creates a valid project, exports HT
     stderr: () => {},
   }), 2);
   assert.equal(existsSync(join(collideDir, ".ninerr")), false);
+
+  // Refuses invalid domain or >160-char name without creating target dir.
+  const badQsDir = join(dir, "bad-qs");
+  assert.equal(await runCliCommand("quickstart", [badQsDir, "--domain", "nonexistent-domain"], {
+    version: "0.1.0",
+    stdout: () => {},
+    stderr: () => {},
+  }), 2);
+  assert.equal(existsSync(badQsDir), false);
+
+  const longQsDir = join(dir, "long-qs");
+  assert.equal(await runCliCommand("quickstart", [longQsDir, "--name", "B".repeat(161)], {
+    version: "0.1.0",
+    stdout: () => {},
+    stderr: () => {},
+  }), 2);
+  assert.equal(existsSync(longQsDir), false);
 
   // Cleanly re-opens after quickstart.
   const opened = openProject(projDir, { owner: "verifier", at: new Date().toISOString() });
@@ -156,27 +204,65 @@ test("ninerr connect supports antigravity, zain, sdk, and --write-config safe me
   const repWrite = await run(["antigravity", "--projects", projects, "--write-config", mcpFile, "--replace", "--json"]);
   assert.equal(repWrite.code, 0, repWrite.err);
 
-  // TOML safe append & conflict guard for codex.
-  const codexToml = join(dir, "config.toml");
-  writeFileSync(codexToml, 'model = "gpt-5"\n');
-  const writeToml = await run(["codex", "--projects", projects, "--write-config", codexToml, "--json"]);
-  assert.equal(writeToml.code, 0, writeToml.err);
-  const tomlText = readFileSync(codexToml, "utf8");
-  assert.match(tomlText, /^model = "gpt-5"/u);
-  assert.match(tomlText, /\[mcp_servers\.ninerr\]/u);
-  assert.equal((await run(["codex", "--projects", projects, "--write-config", codexToml])).code, 2);
-  assert.equal((await run(["codex", "--projects", projects, "--write-config", codexToml, "--replace"])).code, 0);
+  // Gemini includes explicit trust: false both in JSON output and --write-config.
+  const gemOut = await run(["gemini", "--projects", projects, "--json"]);
+  assert.equal(gemOut.code, 0, gemOut.err);
+  assert.equal(JSON.parse(JSON.parse(gemOut.out).clients.gemini.snippet).mcpServers.ninerr.trust, false);
+  const gemFile = join(dir, "gemini.settings.json");
+  assert.equal((await run(["gemini", "--projects", projects, "--write-config", gemFile])).code, 0);
+  assert.equal(JSON.parse(readFileSync(gemFile, "utf8")).mcpServers.ninerr.trust, false);
 
-  // Rejects prototype pollution in existing JSON config.
+  // TOML safe append, multi-section --replace, subtable cleanup, and $& literal safety for codex.
+  const codexToml = join(dir, "config.toml");
+  writeFileSync(
+    codexToml,
+    [
+      'model = "gpt-5"',
+      "",
+      "[mcp_servers.ninerr] # stale entry",
+      'command = "stale-node"',
+      'args = ["stale", "[not-a-header]"]',
+      'notes = """',
+      "[mcp_servers.other]",
+      '"""',
+      "tool_timeout_sec = 999",
+      "",
+      "[mcp_servers.ninerr.env]",
+      'FOO = "bar"',
+      "",
+      "[mcp_servers.other]",
+      'command = "keep-me"',
+      "",
+    ].join("\n"),
+  );
+  assert.equal((await run(["codex", "--projects", projects, "--write-config", codexToml])).code, 2);
+  const dollarProjects = join(dir, "proj$&$$dir");
+  mkdirSync(dollarProjects, { recursive: true });
+  const repToml = await run(["codex", "--projects", dollarProjects, "--write-config", codexToml, "--replace", "--json"]);
+  assert.equal(repToml.code, 0, repToml.err);
+  const replacedToml = readFileSync(codexToml, "utf8");
+  assert.match(replacedToml, /^model = "gpt-5"/u);
+  assert.equal((replacedToml.match(/^\[mcp_servers\.ninerr\]$/gmu) ?? []).length, 1);
+  assert.doesNotMatch(replacedToml, /stale-node|tool_timeout_sec = 999|mcp_servers\.ninerr\.env/u);
+  assert.match(replacedToml, /\[mcp_servers\.other\]\ncommand = "keep-me"/u);
+  assert.ok(replacedToml.includes("proj$&$$dir"), "literal $& preserved without String.replace expansion");
+
+  // Rejects prototype pollution at top-level, nested objects, and arrays in existing JSON config.
   const evilJson = join(dir, "evil.json");
   writeFileSync(evilJson, '{"__proto__": {"polluted": true}}');
   assert.equal((await run(["zain", "--projects", projects, "--write-config", evilJson])).code, 2);
+  const nestedEvilJson = join(dir, "nested-evil.json");
+  writeFileSync(nestedEvilJson, '{"mcpServers": {"other": {"env": {"__proto__": {"polluted": true}}}}}');
+  assert.equal((await run(["zain", "--projects", projects, "--write-config", nestedEvilJson])).code, 2);
+  const arrayEvilJson = join(dir, "array-evil.json");
+  writeFileSync(arrayEvilJson, '{"rules": [{"constructor": {"prototype": {"bad": 1}}}]}');
+  assert.equal((await run(["zain", "--projects", projects, "--write-config", arrayEvilJson])).code, 2);
 
   // Rejects `--write-config` for `all` or `sdk`.
   assert.equal((await run(["all", "--write-config", join(dir, "x.json")])).code, 2);
   assert.equal((await run(["sdk", "--write-config", join(dir, "x.json")])).code, 2);
 
-  // Rejects symlink target if OS supports symlinks.
+  // Rejects symlink target & dangling `.ninerr` symlink if OS supports symlinks.
   const realTarget = join(dir, "real.json");
   writeFileSync(realTarget, "{}");
   const symTarget = join(dir, "sym.json");
@@ -191,5 +277,15 @@ test("ninerr connect supports antigravity, zain, sdk, and --write-config safe me
     const symRes = await run(["cursor", "--projects", projects, "--write-config", symTarget]);
     assert.equal(symRes.code, 2);
     assert.match(symRes.err, /symlink/iu);
+
+    const danglingQs = join(dir, "dangling-qs");
+    mkdirSync(danglingQs, { recursive: true });
+    symlinkSync(join(dir, "missing-target"), join(danglingQs, ".ninerr"));
+    assert.equal(await runCliCommand("quickstart", [danglingQs], {
+      version: "0.1.0",
+      stdout: () => {},
+      stderr: () => {},
+    }), 2);
+    assert.equal(existsSync(join(danglingQs, "exports")), false);
   }
 }));

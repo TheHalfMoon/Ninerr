@@ -35,7 +35,7 @@ Probed via `ps-doctor` on Windows host (Node.js 24.19.0):
 - product & browser eyes: `@ninerr/vision` over local Microsoft Edge (`msedge.exe` via `discoverBrowser()`); standalone `chrome-devtools` MCP absent
 - canvas gate: inline confirmation / existing MCP elicitation (`ecc-plan-canvas` absent)
 - Alibaba Open Code Review: `ocr v1.14.5` installed (`ocr delegate preview` / `ocr delegate rule` deterministic file & rule resolution; `.github/workflows/open-code-review-delegate.yml`) — LLM endpoint not configured for `ocr review`, so model review runs via fresh-context subagents
-- mechanical gate: `npm run check` (`scripts/check-syntax.mjs`, `scripts/check-generated-records.mjs`, `tests/*.test.mjs`), `npm run smoke`, `scripts/identity-census.mjs --check --verify`, `npm run sbom`
+- mechanical gate: `npm run check` (`scripts/check-syntax.mjs`, `scripts/check-generated-records.mjs`, `tests/*.test.mjs`), `npm run smoke`, `node scripts/identity-census.mjs --check`, `node scripts/identity-census.mjs --verify`, `npm run sbom`
 - independent review: fresh-context reviewer subagent over exact diff (`ps-review` + exact head audit)
 - product & qualification tracking: `docs/MASTER_PLAN.md`, `docs/CAPABILITY_MATRIX.md`
 

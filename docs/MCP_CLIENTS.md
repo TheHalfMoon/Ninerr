@@ -47,7 +47,7 @@ In your `opencode.json` (user or project), merge the `ninerr` entry under `mcp` 
 }
 ```
 
-This form is the one OpenCode 2.3.0 ran in the recorded sessions (`docs/evidence/HEADLESS_CLIENTS_2026-11-14.md`). OpenCode keeps its MCP servers running between runs, so ask the agent to `close_project` when it is done. A project left open is released after 10 minutes with no call. Check the entry with `opencode mcp list`.
+This `mcp.ninerr` form is the configuration OpenCode 2.3.0 ran in the recorded sessions (`docs/evidence/HEADLESS_CLIENTS_2026-11-14.md`). On OpenCode `v2.3.2+`, `opencode mcp add` writes entries under `mcp.servers.ninerr` instead of `mcp.ninerr` (`docs/evidence/UNIVERSAL_CLIENTS_2026-12-01.md`), so use `opencode mcp add` or match your installed OpenCode version's schema. OpenCode keeps its MCP servers running between runs, so ask the agent to `close_project` when it is done. A project left open is released after 10 minutes with no call. Check the entry with `opencode mcp list`.
 
 ## Cursor
 
