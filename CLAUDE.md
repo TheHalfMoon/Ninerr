@@ -1,9 +1,8 @@
 # Claude Project Instructions
 
-**Current founder directive (2026-11-27, Master Product, Engineering and Execution Directive):** Ninerr is the independent, local-first, agent-first **design intelligence layer for AI** (`docs/provenance/FOUNDER_DIRECTIVE_2026-11-27_MASTER.md`; live progress in `docs/CAPABILITY_MATRIX.md`). Continuous autonomous engineering is authorized through the complete defined product scope (headless engine baseline, design intelligence, taste, motion, skills, editable components, design systems, real-browser vision, critic & iterative improvement, existing-application redesign, research, connect CLI/MCP/SDK, benchmarks, dogfooding, and release readiness) without repeated administrative approvals for ordinary engineering decisions. Keep Desktop and web-editor implementations working and compatible, while reserving Desktop/UI visual direction and final external publication / git tagging to the founder. Retain every genuine security, privacy, zero-egress, licensing, reproducibility, exact-head CI, and independent fresh-context AI review gate. Never approve a consequential runtime operation silently. Never fabricate tests, reviews, benchmarks, or human acceptance.
+**Latest founder directive (2026-12-01, Final Release Qualification & Universal Adoption Directive):** Continues directly from the completed eight-phase program (`docs/provenance/FOUNDER_DIRECTIVE_2026-12-01_RELEASE_AND_ADOPTION.md`, extending `docs/provenance/FOUNDER_DIRECTIVE_2026-11-27_MASTER.md`). Preserve the headless design engine, all 62 MCP tools, all existing subsystems, security/zero-egress boundaries, and the intact Desktop and browser editor. Complete universal agent client qualification, reproducible comparative A/B/C + separately versioned blinded AI evaluation (keeping unmeasured human rubrics strictly `null`), expanded multi-app functional redesign qualification, accessibility/RTL/security qualification, and turnkey `ninerr v0.1.0` release-candidate readiness.
 
-*Prior directive (2026-11-14, agent-first headless baseline):* `docs/provenance/FOUNDER_DECISION_2026-11-14_AGENT_FIRST_HEADLESS.md` and `docs/HEADLESS.md` established the headless stdio MCP engine as the `v0.1.0` baseline.
-
+*Prior directives:* `docs/provenance/FOUNDER_DIRECTIVE_2026-11-27_MASTER.md` (Master Product, Engineering and Execution Directive), `docs/provenance/FOUNDER_DECISION_2026-11-14_AGENT_FIRST_HEADLESS.md`, and `docs/HEADLESS.md`.
 
 Ninerr repository governance and canonical evidence are authoritative. Read `AGENTS.md` and `docs/MASTER_PLAN.md` before changing product code. Do not restart completed phases or rewrite accepted architecture unless live evidence requires it.
 
@@ -27,12 +26,18 @@ The existing project is already planned and implemented through the current cano
 
 ## Capabilities
 
-- repository context: Graft when already available, with the constraints in `AGENTS.md`; otherwise normal repository tools
-- pstack review/build workflow: project-local `ps-*` skills in `.claude/skills/`
-- Alibaba Open Code Review evidence: `.github/workflows/open-code-review-delegate.yml`
-- mechanical gate: repository `npm run check` (including `scripts/check-generated-records.mjs`) and required targeted tests
-- independent review: a fresh-context reviewer (subagent) over the diff, and `ps-review`
-- product plan: `docs/MASTER_PLAN.md`
+Probed via `ps-doctor` on Windows host (Node.js 24.19.0):
+
+- repository context: native workspace search/read tools (Graft when already available per `AGENTS.md`)
+- pstack workflow: project-local `.claude/skills/ps-*` (`ps-review`, `ps-doctor`, `ps-resume`, `ps-close`, etc.)
+- correctness & security review: fresh-context subagents + inline correctness/security bars (dedicated ECC reviewer agent pack absent in `~/.claude/agents`)
+- parsimony review: inline parsimony bar (`ponytail` skill absent)
+- product & browser eyes: `@ninerr/vision` over local Microsoft Edge (`msedge.exe` via `discoverBrowser()`); standalone `chrome-devtools` MCP absent
+- canvas gate: inline confirmation / existing MCP elicitation (`ecc-plan-canvas` absent)
+- Alibaba Open Code Review: `ocr v1.14.5` installed (`ocr delegate preview` / `ocr delegate rule` deterministic file & rule resolution; `.github/workflows/open-code-review-delegate.yml`) — LLM endpoint not configured for `ocr review`, so model review runs via fresh-context subagents
+- mechanical gate: `npm run check` (`scripts/check-syntax.mjs`, `scripts/check-generated-records.mjs`, `tests/*.test.mjs`), `npm run smoke`, `node scripts/identity-census.mjs --check`, `node scripts/identity-census.mjs --verify`, `npm run sbom`
+- independent review: fresh-context reviewer subagent over exact diff (`ps-review` + exact head audit)
+- product & qualification tracking: `docs/MASTER_PLAN.md`, `docs/CAPABILITY_MATRIX.md`
 
 Jev is no longer used for reviews, qualification or engineering decisions (founder decision 2026-11-13, `docs/provenance/FOUNDER_DECISION_2026-11-13_RETIRE_JEV.md`). Do not invoke it. Never print, echo, commit, or request `TYPESAFE_API_KEY`.
 
@@ -55,4 +60,4 @@ Use normal merge commits. Do not squash, rebase, force-push, or rewrite history.
 
 ## Current program direction
 
-Continue autonomously from the live canonical frontier in `docs/CURRENT.md` and `docs/CAPABILITY_MATRIX.md` under the 2026-11-27 Founder Master Product, Engineering, and Execution Directive (`docs/provenance/FOUNDER_DIRECTIVE_2026-11-27_MASTER.md`), which builds on the earlier 2026-10-13 and 2026-11-14 authorizations while keeping genuine security, correctness, licensing, zero-egress, exact-head review/CI, and release-integrity gates intact. Git tags and external releases (`npm publish`, GitHub Release publishing) remain gated on explicit founder authorization, and Desktop/UI direction remains with the founder. Do not redo already closed work unless live evidence proves a regression.
+Continue autonomously from the live canonical frontier in `docs/CURRENT.md` and `docs/CAPABILITY_MATRIX.md` under the 2026-12-01 Final Release Qualification and Universal Adoption Directive (`docs/provenance/FOUNDER_DIRECTIVE_2026-12-01_RELEASE_AND_ADOPTION.md`) and 2026-11-27 Master Directive (`docs/provenance/FOUNDER_DIRECTIVE_2026-11-27_MASTER.md`), keeping genuine security, correctness, licensing, zero-egress, exact-head review/CI, and release-integrity gates intact. Git tags and external releases (`npm publish`, GitHub Release publishing) remain gated on explicit founder authorization, and Desktop/UI direction remains with the founder.
