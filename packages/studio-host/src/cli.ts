@@ -45,6 +45,7 @@ import { analyzeCodebase, applyRedesignPlan, assertNoSymlinkPath, assertWorkspac
 import { captureUrlReferenceMetrics, createLocalReferencePack, ensureRealDirectory, extractPatternsFromSource, listLocalReferencePacks, validatePackFileName, writeLocalReferencePack } from "./research.ts";
 import { exportDtcgTokens } from "./tokens-dtcg.ts";
 import { writeTrustedBytes, writeTrustedFile } from "./trusted-file.ts";
+import { runDesignWorkflow } from "./workflow.ts";
 
 export interface CliRunOptions {
   version: string;
@@ -53,7 +54,7 @@ export interface CliRunOptions {
   stderr?: (text: string) => void;
 }
 
-export const EXTENDED_CLI_COMMANDS = Object.freeze(["design", "motion", "components", "tokens", "preview", "critique", "audit", "improve", "redesign", "init", "quickstart", "connect", "export", "research", "benchmark"]);
+export const EXTENDED_CLI_COMMANDS = Object.freeze(["design", "motion", "components", "tokens", "preview", "critique", "audit", "improve", "redesign", "init", "quickstart", "workflow", "connect", "export", "research", "benchmark"]);
 const BOOLEAN_FLAGS = new Set(["json", "help", "allow-ambient", "vision", "dry-run", "reduced-motion", "force", "allow-network", "replace"]);
 const MAX_CLI_FILE_BYTES = 2 * 1024 * 1024;
 const FORBIDDEN_OBJECT_KEYS = new Set(["__proto__", "constructor", "prototype"]);
@@ -2060,6 +2061,67 @@ export async function runCliCommand(command: string, args: string[], options: Cl
 
       err(`ninerr benchmark: unknown subcommand ${JSON.stringify(sub)}\n`);
       return 2;
+    }
+
+    if (command === "workflow") {
+      if (flags.help === true || positionals[0] === "help") {
+        out([
+          "Ninerr 10-Stage Autonomous Product Design Workflow:",
+          "  ninerr workflow [<out-dir>] [--name <title>] [--domain <archetype>] [--locale <bcp47>] [--direction <ltr|rtl|auto>] [--theme <light|dark|system>] [--format <html|jsx|tsx|tailwind|vue|svelte|astro>] [--vision] [--json]",
+        ].join("\n") + "\n");
+        return 0;
+      }
+      const domain = requireFlagValue("domain") ?? "enterprise-saas";
+      const outDirOpt = requireFlagValue("out-dir") ?? positionals[0];
+      const validatedOutDir = outDirOpt !== undefined ? validateDirectoryTarget(outDirOpt, "workflow output directory") : undefined;
+      const explicitName = requireFlagValue("name");
+      const productName = explicitName !== undefined
+        ? sanitizeProjectTitle(explicitName, "Ninerr Workspace")
+        : undefined;
+      const locale = requireFlagValue("locale");
+      const direction = requireFlagValue("direction") as "ltr" | "rtl" | "auto" | undefined;
+      const themePreference = (requireFlagValue("theme") ?? "system") as "light" | "dark" | "system";
+      const format = (requireFlagValue("format") ?? "tsx") as "html" | "jsx" | "tsx" | "tailwind" | "vue" | "svelte" | "astro";
+      const audience = requireFlagValue("audience");
+      const density = requireFlagValue("density") as "compact" | "balanced" | "spacious" | undefined;
+
+      const result = await runDesignWorkflow({
+        ...(productName !== undefined ? { productName } : {}),
+        domain,
+        ...(audience !== undefined ? { audience } : {}),
+        ...(density !== undefined ? { density } : {}),
+        themePreference,
+        ...(locale !== undefined ? { locale } : {}),
+        ...(direction !== undefined ? { direction } : {}),
+        format,
+        vision: flags.vision === true,
+        ...(validatedOutDir !== undefined ? { outDir: validatedOutDir } : {}),
+      });
+
+      if (asJson) {
+        out(`${JSON.stringify({
+          stages: result.stages,
+          stageCount: result.stageCount,
+          documentId: result.documentId,
+          productName: result.productName,
+          domain: result.domain,
+          rtl: result.rtl,
+          direction: result.direction,
+          format: result.format,
+          durationMs: result.durationMs,
+          critiqueSummary: result.critique.summary,
+          wcagScope: result.wcagScope,
+          persisted: result.persisted,
+        }, null, 2)}\n`);
+      } else {
+        out(`Ninerr 10-Stage Workflow complete in ${result.durationMs}ms (domain=${result.domain}, rtl=${result.rtl}, direction="${result.direction}")\n`);
+        out(`  Stages (${result.stageCount}): ${result.stages.map((s) => s.stage).join(" -> ")}\n`);
+        out(`  Critique: errors=${result.critique.summary.errors}, warnings=${result.critique.summary.warnings}, defectScore=${result.critique.summary.defectScore}\n`);
+        if (result.persisted) {
+          out(`  Project: ${result.persisted.projectDir}\n  HTML:    ${result.persisted.htmlPath}\n  Code:    ${result.persisted.codePath}\n  Tokens:  ${result.persisted.dtcgPath}\n`);
+        }
+      }
+      return 0;
     }
 
     err(`ninerr: unknown command ${JSON.stringify(command)}\n`);

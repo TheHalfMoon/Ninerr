@@ -403,6 +403,69 @@ const SKILLS = [
       "Terminology is plain, consistent, and free of internal jargon.",
     ],
   },
+  {
+    id: "arabic-rtl-design",
+    title: "Arabic & RTL Typography, Mirroring & Bidi Discipline",
+    summary: "Craft native-quality right-to-left Arabic interfaces using CSS logical properties, zero letter-spacing on connected glyphs, and strict bidi isolation.",
+    whenToUse: "Designing or auditing Arabic, Hebrew, Persian, Urdu, or bilingual RTL/LTR workspaces and components.",
+    recommendedTools: ["set_design_brief", "design_intelligence", "instantiate_component", "critique_design", "improve_design", "render_preview", "export_design"],
+    principles: [
+      "Declare dir=\"rtl\" and lang=\"ar\" explicitly in the design brief and root document landmark, paired with IBM Plex Sans Arabic / Noto Sans Arabic / Cairo font stacks.",
+      "Always use CSS logical properties (margin-inline-start/end, padding-inline-start/end, border-inline-start/end, inset-inline-start/end, text-align: start) so layouts mirror automatically.",
+      "Keep letter-spacing at 0 on Arabic text to avoid breaking cursive letter connections, and isolate embedded URLs, phone numbers, and Latin identifiers with dir=\"auto\" or unicode-bidi: isolate.",
+    ],
+    antiPatterns: [
+      "Applying negative or positive letter-spacing or tight single-line truncation that clips Arabic ascenders/descenders.",
+      "Using physical margin-left, padding-right, or text-align: left in RTL screens instead of logical start/end properties.",
+    ],
+    checklist: [
+      "Brief sets locale (e.g. ar-SA) and direction: \"rtl\".",
+      "Zero physical left/right spacing or alignment rules remain in RTL views.",
+      "Mixed Arabic/English numbers, links, and handles use bidi isolation.",
+    ],
+  },
+  {
+    id: "ai-chat-and-agent-ui",
+    title: "AI Chat, Tool Calls & Agent Workspace Architecture",
+    summary: "Design trustworthy agent interfaces with clear streaming boundaries, structured tool transcripts, visible approval gates, and accessible keyboard controls.",
+    whenToUse: "Building AI assistants, agentic coding workbenches, copilot sidebars, or multimodal review canvases.",
+    recommendedTools: ["set_design_brief", "design_intelligence", "instantiate_component", "create_layers", "critique_design", "improve_design", "export_design"],
+    principles: [
+      "Separate user messages, assistant prose, tool execution cards, and consequential approval prompts with calm surface contrast rather than glowing cards.",
+      "Anchor the prompt composer with an explicit label, multiline input, keyboard submit shortcut hint, and visible cancel/stop state.",
+      "Render tool arguments, status, duration, and diffs cleanly using tabular numerals and monospace tokens.",
+    ],
+    antiPatterns: [
+      "Auto-approving destructive file/data actions without explicit inline human confirmation.",
+      "Cramming unformatted JSON dumps into narrow chat bubbles without collapsible or scannable summaries.",
+    ],
+    checklist: [
+      "Conversation log uses role=\"log\" with polite live announcements.",
+      "Every interactive action in tool cards and prompt composers meets >= 40px click/touch targets and keyboard accessibility.",
+      "Works seamlessly across light, dark, and RTL workspace modes.",
+    ],
+  },
+  {
+    id: "end-to-end-product-workflow",
+    title: "Ninerr 10-Stage Autonomous Product Design Workflow",
+    summary: "Follow the complete repeatable pipeline from product context and brief through multi-direction planning, tokens, components, critique, auto-repair, vision, and export.",
+    whenToUse: "Starting a new screen, page, or full application interface from scratch with deterministic quality verification.",
+    recommendedTools: ["create_project", "set_design_brief", "design_intelligence", "instantiate_component", "audit_design_system", "render_preview", "critique_design", "improve_design", "export_design", "save_project"],
+    principles: [
+      "Complete the upstream context -> brief -> 3-direction token system before placing individual elements or arbitrary colors.",
+      "Assemble from accessible token-bound native components, then run static + real-browser Vision critique and bounded auto-improvement.",
+      "Save clean undoable project history and verify multi-framework exports alongside DTCG tokens before handoff.",
+    ],
+    antiPatterns: [
+      "Skipping design brief/tokens and hardcoding one-off inline hex colors.",
+      "Claiming visual/accessibility readiness without running critique and verifying exported code.",
+    ],
+    checklist: [
+      "Structured brief, dual-mode tokens, breakpoints, and motion preferences stored in project design-system node.",
+      "System health audit and critique loop report zero unresolved deterministic defects.",
+      "Target code and interactive HTML preview exported and verified.",
+    ],
+  },
 ];
 
 export const OFFICIAL_SKILLS = Object.freeze(
@@ -418,7 +481,7 @@ export const OFFICIAL_SKILLS = Object.freeze(
 const SKILL_MAP = new Map(OFFICIAL_SKILLS.map((skill) => [skill.id, skill]));
 export const SKILL_IDS = Object.freeze(OFFICIAL_SKILLS.map((skill) => skill.id));
 
-/** Return summaries of all 19 official Ninerr design skills, optionally filtered by keyword. */
+/** Return summaries of all 22 official Ninerr design skills, optionally filtered by keyword. */
 export function listSkills(query = "") {
   const needle = typeof query === "string" ? query.trim().toLowerCase() : "";
   const matched = needle === ""

@@ -57,9 +57,9 @@ function toNeutralTree(doc, nodeId) {
   };
 }
 
-test("Ninerr Native Component Library covers all 8 categories with 41 valid, accessible, exportable blueprints", () => {
+test("Ninerr Native Component Library covers all 8 categories with 48 valid, accessible, exportable blueprints", () => {
   assert.equal(NINERR_COMPONENT_CATEGORIES.length, 8);
-  assert.equal(NINERR_COMPONENTS.length, 41);
+  assert.equal(NINERR_COMPONENTS.length, 48);
   for (const cat of NINERR_COMPONENT_CATEGORIES) {
     const matches = searchNinerrComponents({ category: cat });
     assert.ok(matches.length >= 4, `category ${cat} has at least 4 components (got ${matches.length})`);
@@ -215,7 +215,7 @@ test("breakpoint sanitizer, dark-as-default migration safety, and Ninerr compone
   });
   assert.equal(listCode, 0);
   const listed = JSON.parse(out);
-  assert.equal(listed.components.length, 7);
+  assert.equal(listed.components.length, 9);
 
   let showOut = "";
   const showCode = await runCliCommand("components", ["show", "ninerr:pricing-tiers", "--json"], {

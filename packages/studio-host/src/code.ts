@@ -358,13 +358,23 @@ export function exportHtml(
   } catch (error) {
     throw refused(error);
   }
+  const brief = designSystemOf(document)?.props?.brief;
+  const rootAttrs = document.nodes[nodeId as string]?.props?.attributes ?? {};
+  const rawLang = typeof rootAttrs.lang === "string" && rootAttrs.lang.trim() !== ""
+    ? rootAttrs.lang.trim()
+    : (typeof brief?.locale === "string" && brief.locale.trim() !== "" ? brief.locale.trim() : null);
+  const htmlLang = rawLang && /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,3}$/u.test(rawLang) ? rawLang : "en";
+  const rawDir = typeof rootAttrs.dir === "string" && rootAttrs.dir.trim() !== ""
+    ? rootAttrs.dir.trim().toLowerCase()
+    : (typeof brief?.direction === "string" ? brief.direction : null);
+  const htmlDir = rawDir === "rtl" || rawDir === "ltr" || rawDir === "auto" ? rawDir : null;
   const title = typeof document.nodes[nodeId as string]?.props?.name === "string" && document.nodes[nodeId as string].props.name.trim() !== "" ? document.nodes[nodeId as string].props.name.trim() : componentName;
   const escape = (value: string) => value.replace(/&/gu, "&amp;").replace(/</gu, "&lt;").replace(/>/gu, "&gt;");
   // `</style` inside a style would end it early; the stylesheets are sanitized CSS, which never needs it.
   // The canvas's own defaults, below everything the page says (as on the canvas: a layer first).
   const base = "@layer ninerr-canvas {\nbody { margin: 0; font-family: system-ui, sans-serif; }\n}";
   const css = [base, tokens, stylesheet === null ? null : `@scope ([data-ninerr-page]) {\n${stylesheet}\n}`].filter((part) => part !== null).join("\n").replace(/<\/style/giu, "<\\/style");
-  const html = `<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<meta http-equiv="Content-Security-Policy" content="${HTML_EXPORT_CSP}">\n<title>${escape(title)}</title>\n${css === "" ? "" : `<style>\n${css}\n</style>\n`}</head>\n<body>\n${stylesheet !== null && !owner ? `<div data-ninerr-page>${markup}</div>` : markup}\n</body>\n</html>\n`;
+  const html = `<!doctype html>\n<html lang="${htmlLang}"${htmlDir ? ` dir="${htmlDir}"` : ""}>\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<meta http-equiv="Content-Security-Policy" content="${HTML_EXPORT_CSP}">\n<title>${escape(title)}</title>\n${css === "" ? "" : `<style>\n${css}\n</style>\n`}</head>\n<body>\n${stylesheet !== null && !owner ? `<div data-ninerr-page>${markup}</div>` : markup}\n</body>\n</html>\n`;
   return { componentName, html, layers, codeParts };
 }
 

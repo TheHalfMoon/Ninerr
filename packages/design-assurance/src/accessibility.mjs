@@ -16,10 +16,33 @@ export const ACCESSIBILITY_RULES = Object.freeze({
   "a11y/link-name": { wcag: "2.4.4", severity: "major" },
   "a11y/heading-order": { wcag: "1.3.1", severity: "minor" },
   "a11y/text-contrast": { wcag: "1.4.3", severity: "major" },
+  "a11y/positive-tabindex": { wcag: "2.4.3", severity: "minor" },
+  "a11y/focus-suppressed": { wcag: "2.4.7", severity: "major" },
+  "a11y/dialog-semantics": { wcag: "4.1.2", severity: "major" },
+  "a11y/interactive-role-keyboard": { wcag: "2.1.1", severity: "major" },
+});
+
+export const WCAG_AUDIT_SCOPE = Object.freeze({
+  standard: "WCAG 2.2 Level AA (partial automated static + rendered telemetry coverage)",
+  automatedStaticRules: Object.freeze(Object.keys(ACCESSIBILITY_RULES)),
+  requiresRenderedBrowser: Object.freeze([
+    "1.4.10 Reflow / horizontal overflow",
+    "1.4.3 Contrast over inherited stylesheets, gradients, or overlapping images",
+    "2.5.8 Rendered target geometry across breakpoints",
+  ]),
+  requiresHumanAssistiveTech: Object.freeze([
+    "1.3.2 Meaningful reading sequence across screen readers",
+    "2.1.2 No keyboard trap in complex live widgets",
+    "2.2.1 Timing adjustable and live region politeness under real task load",
+    "3.3.2 Error suggestion quality and cognitive clarity",
+  ]),
+  certificationClaim: false,
 });
 
 const UNLABELLED_INPUT_TYPES = new Set(["hidden", "submit", "reset", "button", "image"]);
 const BUTTON_INPUT_TYPES = new Set(["submit", "reset", "button"]);
+const INTERACTIVE_WIDGET_ROLES = new Set(["button", "switch", "checkbox", "link", "menuitem", "slider"]);
+const NON_NATIVE_CLICK_TAGS = new Set(["div", "span", "p", "li"]);
 
 function attribute(node, name) {
   const value = Object.hasOwn(node.attributes, name) ? node.attributes[name] : undefined;
@@ -276,6 +299,43 @@ export function auditAccessibility(tree) {
         report("a11y/heading-order", entry, `Heading level ${level} follows level ${previousHeading}; levels should not be skipped`);
       }
       previousHeading = level;
+    }
+
+    const rawTab = attribute(node, "tabindex") ?? attribute(node, "tabIndex");
+    const parsedTab = rawTab !== undefined && /^-?\d+$/u.test(rawTab.trim()) ? Number.parseInt(rawTab.trim(), 10) : null;
+    if (parsedTab !== null && parsedTab > 0) {
+      report("a11y/positive-tabindex", entry, `Avoid positive tabindex (${parsedTab}); use natural DOM order or tabindex="0"`);
+    }
+
+    if ((tag === "dialog" || nodeRole === "dialog" || nodeRole === "alertdialog")
+      && !present(attribute(node, "aria-label"))
+      && !present(labelledByText(node, context))) {
+      report("a11y/dialog-semantics", entry, "Dialog lacks an accessible name via aria-label or aria-labelledby");
+    }
+
+    if (NON_NATIVE_CLICK_TAGS.has(tag)
+      && INTERACTIVE_WIDGET_ROLES.has(nodeRole)
+      && present(accessibleName(node, context))
+      && rawTab === undefined
+      && (attribute(node, "aria-disabled") ?? "").trim().toLowerCase() !== "true") {
+      report("a11y/interactive-role-keyboard", entry, `<${tag} role="${nodeRole}"> has a name but no tabindex or native keyboard semantics`);
+    }
+
+    const isFocusable = tag === "button"
+      || (tag === "a" && attribute(node, "href") !== undefined)
+      || (tag === "input" && inputType(node) !== "hidden")
+      || tag === "select"
+      || tag === "textarea"
+      || tag === "summary"
+      || INTERACTIVE_WIDGET_ROLES.has(nodeRole)
+      || (parsedTab !== null && parsedTab >= 0);
+    if (isFocusable) {
+      const outline = entry.declarations.outline;
+      const outlineWidth = entry.declarations["outline-width"];
+      const suppressed = outline === "none" || outline === "0" || outlineWidth === "0" || outlineWidth === "0px";
+      if (suppressed && entry.declarations["box-shadow"] === undefined && entry.declarations.border === undefined) {
+        report("a11y/focus-suppressed", entry, "Interactive element suppresses outline without a replacement focus indicator");
+      }
     }
 
     if (present(node.text)) {

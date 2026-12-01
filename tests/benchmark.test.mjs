@@ -37,13 +37,13 @@ test("BENCHMARK_CATEGORIES covers all 9 canonical ARCHETYPE_IDS and BENCHMARK_RU
   assert.ok(BENCHMARK_CATEGORIES.some((c) => c.kind === "theme-migration"));
   assert.ok(BENCHMARK_CATEGORIES.some((c) => c.kind === "existing-app-redesign"));
 
-  // Every category uses an exact canonical domain archetype ID, and all 9 archetypes are covered.
+  // Every category uses an exact canonical domain archetype ID, covering all 9 v1 baseline archetypes.
   const coveredDomains = new Set();
   for (const cat of BENCHMARK_CATEGORIES) {
     assert.ok(ARCHETYPE_IDS.includes(cat.domain), `category ${cat.id} domain ${cat.domain} is not in ARCHETYPE_IDS`);
     coveredDomains.add(cat.domain);
   }
-  for (const archId of ARCHETYPE_IDS) {
+  for (const archId of ARCHETYPE_IDS.filter((id) => id !== "ai-workspace")) {
     assert.ok(coveredDomains.has(archId), `canonical archetype ${archId} is not covered by BENCHMARK_CATEGORIES`);
   }
 

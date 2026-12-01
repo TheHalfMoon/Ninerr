@@ -105,8 +105,8 @@ test("schema v2 supports duration/easing tokens and undoable brief, breakpoints,
   assert.throws(() => setMotionSystem(doc, { reducedMotion: "respect", defaultDuration: "url(https://evil.example)" }));
 });
 
-test("all 9 domain archetypes and multi-direction planner generate 3 distinct WCAG-AA token directions", () => {
-  assert.equal(ARCHETYPE_IDS.length, 9);
+test("all 10 domain archetypes and multi-direction planner generate 3 distinct WCAG-AA token directions", () => {
+  assert.equal(ARCHETYPE_IDS.length, 10);
   for (const id of ARCHETYPE_IDS) {
     assert.equal(getDomainArchetype(id).id, id);
     const plan = planDesignDirections({ productName: `Product ${id}`, domain: id });
@@ -236,9 +236,9 @@ test("Ninerr Motion System covers all 13 presets, frequency gate, GPU linter, an
   assert.ok(MOTION_PRESETS.modal.properties.includes("transform"));
 });
 
-test("all 19 official Ninerr skills exist, render SKILL.md cleanly, and reference only real MCP tools", () => {
-  assert.equal(SKILL_IDS.length, 19);
-  assert.equal(OFFICIAL_SKILLS.length, 19);
+test("all 22 official Ninerr skills exist, render SKILL.md cleanly, and reference only real MCP tools", () => {
+  assert.equal(SKILL_IDS.length, 22);
+  assert.equal(OFFICIAL_SKILLS.length, 22);
   assert.ok(listSkills("motion").some((s) => s.id === "motion"));
   assert.equal(getSkill("nonexistent"), null);
 

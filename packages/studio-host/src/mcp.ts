@@ -1284,7 +1284,7 @@ const TOOLS: Tool[] = [
   {
     name: "design_intelligence",
     title: "Design intelligence, taste, motion, and skills",
-    description: "Read-only local design intelligence: list domain archetypes, plan 3 distinct token-ready aesthetic directions, run context-aware taste critique on the open document, inspect the stored design brief, list motion presets, evaluate motion frequency or lint motion CSS, and list or read Ninerr's 19 official design skills.",
+    description: "Read-only local design intelligence: list domain archetypes, plan 3 distinct token-ready aesthetic directions, run context-aware taste critique on the open document, inspect the stored design brief, list motion presets, evaluate motion frequency or lint motion CSS, and list or read Ninerr's 22 official design skills.",
     inputSchema: object({
       action: { type: "string", enum: ["archetypes", "plan", "taste", "brief", "motion_presets", "motion_frequency", "motion_lint", "skills", "skill"] },
       domain: { type: "string", maxLength: 64 },
@@ -1292,6 +1292,8 @@ const TOOLS: Tool[] = [
       audience: { type: "string", maxLength: 400 },
       density: { type: "string", enum: ["compact", "balanced", "spacious"] },
       themePreference: { type: "string", enum: ["light", "dark", "system"] },
+      locale: { type: "string", maxLength: 35 },
+      direction: { type: "string", enum: ["ltr", "rtl", "auto"] },
       nodeId: { type: "string", maxLength: 128 },
       presetId: { type: "string", maxLength: 64 },
       trigger: { type: "string", maxLength: 64 },
@@ -1338,6 +1340,10 @@ const TOOLS: Tool[] = [
         else if (stored?.density) input.density = stored.density;
         if (args.themePreference !== undefined) input.themePreference = args.themePreference;
         else if (stored?.themePreference) input.themePreference = stored.themePreference;
+        if (typeof args.locale === "string" && args.locale.trim() !== "") input.locale = args.locale.trim();
+        else if (stored?.locale) input.locale = stored.locale;
+        if (args.direction !== undefined) input.direction = args.direction;
+        else if (stored?.direction) input.direction = stored.direction;
         try {
           return planDesignDirections(input) as unknown as Json;
         } catch (error) {
@@ -1419,6 +1425,8 @@ const TOOLS: Tool[] = [
       constraints: { type: "array", maxItems: 24, items: { type: "string", minLength: 1, maxLength: 240 } },
       allowExpressiveMotion: { type: "boolean" },
       allowEditorialGradients: { type: "boolean" },
+      locale: { type: "string", maxLength: 35 },
+      direction: { type: "string", enum: ["ltr", "rtl", "auto"] },
       notes: { type: "string", maxLength: 1000 },
       applyDirectionId: { type: "string", maxLength: 128 },
     }, ["productName", "domain"]),
@@ -1434,12 +1442,13 @@ const TOOLS: Tool[] = [
       checkBriefText("domain", args.domain);
       checkBriefText("audience", args.audience);
       checkBriefText("aestheticDirection", args.aestheticDirection);
+      checkBriefText("locale", args.locale);
       checkBriefText("notes", args.notes, true);
       if (Array.isArray(args.brandTone)) args.brandTone.forEach((v, i) => checkBriefText(`brandTone[${i}]`, v));
       if (Array.isArray(args.constraints)) args.constraints.forEach((v, i) => checkBriefText(`constraints[${i}]`, v));
 
       const brief: Record<string, unknown> = { productName: args.productName, domain: args.domain };
-      for (const key of ["audience", "brandTone", "density", "themePreference", "aestheticDirection", "constraints", "allowExpressiveMotion", "allowEditorialGradients", "notes"] as const) {
+      for (const key of ["audience", "brandTone", "density", "themePreference", "aestheticDirection", "constraints", "allowExpressiveMotion", "allowEditorialGradients", "locale", "direction", "notes"] as const) {
         if (args[key] !== undefined) brief[key] = args[key];
       }
       const prob = briefProblem(brief);

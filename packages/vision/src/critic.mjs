@@ -8,10 +8,27 @@
 // `improveDesignInMemory` runs bounded iterations in memory via @ninerr/history, checks
 // non-regression after every candidate pass, and returns ONE atomic operation batch.
 
-import { auditAccessibility, contrastRatio, parseOpaqueColor } from "@ninerr/design-assurance";
+import { WCAG_AUDIT_SCOPE, auditAccessibility, contrastRatio, parseOpaqueColor } from "@ninerr/design-assurance";
 import { isCodePart } from "@ninerr/document-model";
 import { applyTransaction } from "@ninerr/history";
 import { visionTelemetryFindings } from "./telemetry.mjs";
+
+const RTL_LOGICAL_PROPERTY_MAP = Object.freeze({
+  "margin-left": "margin-inline-start",
+  "margin-right": "margin-inline-end",
+  marginLeft: "margin-inline-start",
+  marginRight: "margin-inline-end",
+  "padding-left": "padding-inline-start",
+  "padding-right": "padding-inline-end",
+  paddingLeft: "padding-inline-start",
+  paddingRight: "padding-inline-end",
+  "border-left": "border-inline-start",
+  "border-right": "border-inline-end",
+  borderLeft: "border-inline-start",
+  borderRight: "border-inline-end",
+  left: "inset-inline-start",
+  right: "inset-inline-end",
+});
 
 const SEVERITY_RANK = Object.freeze({ error: 0, warning: 1, info: 2 });
 const PX_VALUE = /^(\d+(?:\.\d+)?)px$/iu;
@@ -144,6 +161,7 @@ export function buildCritiqueReport({
   const defectScore = errors * 10 + warnings * 3 + info;
 
   return Object.freeze({
+    wcagScope: WCAG_AUDIT_SCOPE,
     summary: Object.freeze({
       total: findings.length,
       deterministicDefects,
@@ -415,6 +433,38 @@ function proposeDeterministicFixes(document, report) {
         patch.attributesChanged = true;
         patch.reasons.push(`added decorative alt="" attribute on ${finding.nodeId}`);
       }
+    } else if (finding.ruleId === "rtl:physical-css-property") {
+      const prop = finding.evidence?.property;
+      if (typeof prop === "string" && !UNSAFE_STYLE_KEYS.has(prop) && Object.hasOwn(patch.style, prop)) {
+        if (prop === "text-align" || prop === "textAlign") {
+          const cur = String(patch.style[prop]).trim().toLowerCase();
+          const logicalVal = cur === "left" ? "start" : cur === "right" ? "end" : null;
+          if (logicalVal !== null) {
+            delStyle(patch, prop);
+            setStyle(patch, "text-align", logicalVal);
+            patch.reasons.push(`converted ${prop}: ${cur} to text-align: ${logicalVal} on ${finding.nodeId}`);
+          }
+        } else if (Object.hasOwn(RTL_LOGICAL_PROPERTY_MAP, prop)) {
+          const logicalProp = RTL_LOGICAL_PROPERTY_MAP[prop];
+          const val = patch.style[prop];
+          delStyle(patch, prop);
+          setStyle(patch, logicalProp, val);
+          patch.reasons.push(`converted physical ${prop} to logical ${logicalProp} on ${finding.nodeId}`);
+        }
+      }
+    } else if (finding.ruleId === "rtl:arabic-letter-spacing") {
+      const m1 = setStyle(patch, "letter-spacing", "0px");
+      const m2 = delStyle(patch, "letterSpacing");
+      if (m1 || m2) patch.reasons.push(`reset Arabic letter-spacing to 0px on ${finding.nodeId}`);
+    } else if (finding.ruleId === "rtl:mixed-bidi-unisolated") {
+      let mutated = setStyle(patch, "unicode-bidi", "isolate");
+      if (delStyle(patch, "unicodeBidi")) mutated = true;
+      if (!Object.hasOwn(patch.attributes, "dir")) {
+        patch.attributes.dir = "auto";
+        patch.attributesChanged = true;
+        mutated = true;
+      }
+      if (mutated) patch.reasons.push(`isolated mixed bidi text on ${finding.nodeId}`);
     }
   }
 

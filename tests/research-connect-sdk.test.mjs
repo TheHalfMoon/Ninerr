@@ -252,7 +252,7 @@ test("CLI ninerr init, connect (--install-skills), export, research, and program
   assert.equal(await run("connect", ["all", "--projects", join(dir, "projects"), "--install-skills", skillsDir, "--json"]), 0, err);
   const conn = JSON.parse(out);
   assert.deepEqual(Object.keys(conn.clients).sort(), ["claude", "codex", "cursor", "gemini", "opencode"]);
-  assert.equal(conn.installedSkillsCount, 19);
+  assert.equal(conn.installedSkillsCount, 22);
   assert.ok(conn.installedSkills.every((p) => existsSync(p) && readFileSync(p, "utf8").includes("name:")));
 
   assert.equal(await run("export", [projDir, "--format", "vue", "--out", vueOut, "--json"]), 0, err);

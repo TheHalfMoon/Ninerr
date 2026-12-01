@@ -26,7 +26,22 @@ const WINDOWS_RESERVED_NAME = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/iu
 const SAFE_TAG = /^[a-z0-9][a-z0-9._/-]{0,31}$/u;
 const OBJECT_KINDS = new Set(["screen", "flow", "pattern", "asset", "token", "component"]);
 const ALLOWED_CAPTURE_MIME = /^(?:text\/html|application\/xhtml\+xml|text\/css)(?:\s*;|$)/iu;
+const TROJAN_BIDI_OR_TAG_RE = /[\u202A-\u202E\u2066-\u2069\u200B-\u200D\uFEFF\u{E0000}-\u{E007F}]/gu;
+const PROMPT_INJECTION_RE = /\b(?:ignore\s+(?:all\s+)?(?:previous|prior|above)\s+instructions?|system\s+prompt|you\s+are\s+now\s+in\s+developer\s+mode)\b|<\s*\/?\s*(?:system|developer|assistant)\s*>|###\s*(?:SYSTEM|INSTRUCTION|PROMPT)\b/giu;
 const compareCodeUnits = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
+function scanAndSanitizeUntrustedText(raw: string): { cleaned: string; trojanBidiCount: number; promptInjectionCount: number } {
+  const trojanMatches = raw.match(TROJAN_BIDI_OR_TAG_RE);
+  const promptMatches = raw.match(PROMPT_INJECTION_RE);
+  const cleaned = withoutUnsafeText(raw)
+    .replace(TROJAN_BIDI_OR_TAG_RE, " ")
+    .replace(PROMPT_INJECTION_RE, " [redacted-directive] ");
+  return {
+    cleaned,
+    trojanBidiCount: trojanMatches ? trojanMatches.length : 0,
+    promptInjectionCount: promptMatches ? promptMatches.length : 0,
+  };
+}
 
 function lstatOrNull(targetPath: string) {
   try {
@@ -171,8 +186,12 @@ export function extractPatternsFromSource({ html = "", css = "" }: { html?: stri
     throw new StudioError(413, "input-too-large", `html and css inputs may each be at most ${RESEARCH_LIMITS.maxInputBytes} bytes`);
   }
 
-  const { styleBlocks, strippedHtml } = scanHtmlTagsLinear(html);
-  const allStyleParts: string[] = [css, ...styleBlocks];
+  const cleanHtmlInput = scanAndSanitizeUntrustedText(html);
+  const cleanCssInput = scanAndSanitizeUntrustedText(css);
+  const trojanBidiCount = cleanHtmlInput.trojanBidiCount + cleanCssInput.trojanBidiCount;
+  const promptInjectionCount = cleanHtmlInput.promptInjectionCount + cleanCssInput.promptInjectionCount;
+  const { styleBlocks, strippedHtml } = scanHtmlTagsLinear(cleanHtmlInput.cleaned);
+  const allStyleParts: string[] = [cleanCssInput.cleaned, ...styleBlocks];
   for (const match of strippedHtml.matchAll(/\bstyle\s*=\s*(?:"([^"]{1,4000})"|'([^']{1,4000})')/giu)) {
     allStyleParts.push(`:scope { ${match[1] ?? match[2] ?? ""} }`);
   }
@@ -235,6 +254,11 @@ export function extractPatternsFromSource({ html = "", css = "" }: { html?: stri
 
   return {
     rightsPolicy: "observed-inspiration-only",
+    security: {
+      sanitized: trojanBidiCount > 0 || promptInjectionCount > 0,
+      trojanBidiCount,
+      promptInjectionCount,
+    },
     colors: topCounts(colorCounts, 32),
     typography: {
       fontFamilies: topCounts(fontFamilies, 12),
@@ -312,7 +336,7 @@ export function createLocalReferencePack({
     if (!OBJECT_KINDS.has(kind)) {
       throw new StudioError(400, "invalid-entries", `entries[${i}].kind must be one of ${[...OBJECT_KINDS].join(", ")}`);
     }
-    const cleanTitle = withoutUnsafeText(entry.title).trim().slice(0, 200);
+    const cleanTitle = scanAndSanitizeUntrustedText(entry.title).cleaned.trim().slice(0, 200);
     if (cleanTitle === "") {
       throw new StudioError(400, "invalid-entries", `entries[${i}].title contains no displayable characters`);
     }

@@ -632,14 +632,14 @@ test("an agent plans aesthetic directions, sets a product brief with seeded toke
 
   // 1. Read archetypes, plan 3 distinct directions, and read skills.
   const archs = (await agent.call("design_intelligence", { action: "archetypes" })).structuredContent;
-  assert.equal(archs.archetypes.length, 9);
+  assert.equal(archs.archetypes.length, 10);
 
   const plan = (await agent.call("design_intelligence", { action: "plan", productName: "PulseOps", domain: "developer-tools", density: "compact" })).structuredContent;
   assert.equal(plan.directions.length, 3);
   const chosenId = plan.recommendedDirectionId;
 
   const skills = (await agent.call("design_intelligence", { action: "skills" })).structuredContent;
-  assert.equal(skills.skills.length, 19);
+  assert.equal(skills.skills.length, 22);
   const motionSkill = (await agent.call("design_intelligence", { action: "skill", skillId: "motion" })).structuredContent;
   assert.match(motionSkill.markdown, /^---\nname: ninerr-motion\n/u);
 
