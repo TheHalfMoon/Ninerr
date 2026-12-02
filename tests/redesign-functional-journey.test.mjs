@@ -16,6 +16,7 @@ import {
   verifyFunctionalInvariance,
 } from "../packages/studio-host/src/index.ts";
 import { discoverBrowser, withContainedBrowser } from "../packages/vision/src/index.mjs";
+import { findBrowser } from "./support/browser.mjs";
 
 const FIXTURE_DIR = new URL("./fixtures/redesign-functional-app/", import.meta.url);
 const sha256 = (s) => createHash("sha256").update(s, "utf8").digest("hex");
@@ -216,7 +217,7 @@ const RUNTIME_SCRIPT = `
     appendChild(rootEl, tree);
 
     if (activeId) {
-      const target = rootEl.querySelector('[data-testid="' + activeId + '"]');
+      const target = rootEl.querySelector('[data-testid="' + CSS.escape(activeId) + '"]');
       if (target && typeof target.focus === "function") {
         target.focus();
         if (selStart !== null && typeof target.setSelectionRange === "function" && target.type !== "number") {
@@ -258,6 +259,11 @@ const RUNTIME_SCRIPT = `
   const errors = [];
   window.addEventListener("error", (ev) => errors.push(String(ev.error || ev.message || ev)));
   window.addEventListener("unhandledrejection", (ev) => errors.push(String(ev.reason || ev)));
+  const origConsoleError = console.error.bind(console);
+  console.error = (...args) => {
+    errors.push(args.map(String).join(" "));
+    origConsoleError(...args);
+  };
 
   window.__NINERR_RT__ = {
     errors,
@@ -481,20 +487,14 @@ async function verifyAll11Contracts(session, origin) {
   await waitForExpr(session, `document.querySelector('[data-testid="compact-toggle"]')?.getAttribute("aria-pressed") === "true"`);
   const hasCompactClass = await evalJson(session, `document.querySelector('[data-testid="app-shell"]')?.className.includes("compact-mode")`);
   assert.equal(hasCompactClass, true);
+  assert.deepEqual(await evalJson(session, `window.__NINERR_RT__?.errors || []`), []);
 }
 
-test("Redesign Engine preserves all 11 interactive runtime contracts pre- and post-redesign in real browser with exact SHA-256 rollback", { timeout: 120_000 }, async () => {
-  const workDir = realpathSync(mkdtempSync(join(tmpdir(), "ninerr-redesign-e2e-")));
-  const journalDir = realpathSync(mkdtempSync(join(tmpdir(), "ninerr-redesign-e2e-j-")));
-  const state = { flakyCalls: 0 };
-  let srv = null;
-
+test("analyzeCodebase and negative AST invariance gates reject handler, hook, and testid mutations", () => {
+  const workDir = realpathSync(mkdtempSync(join(tmpdir(), "ninerr-redesign-ast-")));
   try {
     cpSync(FIXTURE_DIR, workDir, { recursive: true });
-    const origCss = readFileSync(join(workDir, "styles.css"), "utf8");
     const origApp = readFileSync(join(workDir, "App.tsx"), "utf8");
-    const origCssSha = sha256(origCss);
-    const origAppSha = sha256(origApp);
 
     const analysis = analyzeCodebase(workDir);
     assert.ok(analysis.frameworks.includes("react"));
@@ -518,16 +518,36 @@ test("Redesign Engine preserves all 11 interactive runtime contracts pre- and po
       () => planRedesign(workDir, { explicitPatches: [{ file: "App.tsx", afterContent: origApp.replace('data-testid="submit-entry"', 'data-testid="tampered"') }] }),
       (e) => e?.code === "invariance-violated",
     );
+  } finally {
+    rmSync(workDir, { recursive: true, force: true, maxRetries: 5 });
+  }
+});
 
-    const browserPath = discoverBrowser();
-    if (process.platform === "win32") {
-      assert.ok(browserPath, "local Chromium/Edge browser is expected on Windows for E2E redesign verification");
+test("Redesign Engine preserves all 11 interactive runtime contracts pre- and post-redesign in real browser with exact SHA-256 rollback", { timeout: 120_000 }, async (t) => {
+  const browserPath = discoverBrowser() ?? findBrowser();
+  if (!browserPath) {
+    if (process.platform === "win32" || process.env.CI === "true") {
+      assert.fail("local Chromium/Edge browser is required on Windows and CI for E2E redesign verification");
     }
+    t.skip("no local Chromium/Edge/Chrome browser detected on this host");
+    return;
+  }
+
+  const workDir = realpathSync(mkdtempSync(join(tmpdir(), "ninerr-redesign-e2e-")));
+  const journalDir = realpathSync(mkdtempSync(join(tmpdir(), "ninerr-redesign-e2e-j-")));
+  const state = { flakyCalls: 0 };
+  let srv = null;
+
+  try {
+    cpSync(FIXTURE_DIR, workDir, { recursive: true });
+    const origCss = readFileSync(join(workDir, "styles.css"), "utf8");
+    const origApp = readFileSync(join(workDir, "App.tsx"), "utf8");
+    const origCssSha = sha256(origCss);
+    const origAppSha = sha256(origApp);
 
     srv = await startFixtureServer(workDir, state);
 
-    if (browserPath) {
-      await withContainedBrowser({ browserPath, allowedOrigin: srv.origin }, async (session) => {
+    await withContainedBrowser({ browserPath, allowedOrigin: srv.origin }, async (session) => {
         await session.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
         await session.navigate(srv.origin);
         await evalJson(session, `(() => { localStorage.clear(); return true; })()`);
@@ -587,8 +607,7 @@ test("Redesign Engine preserves all 11 interactive runtime contracts pre- and po
         rollbackRedesign({ workspaceRoot: workDir, journalDir, runId: applied1.runId });
         assert.equal(sha256(readFileSync(join(workDir, "styles.css"), "utf8")), origCssSha);
         assert.equal(sha256(readFileSync(join(workDir, "App.tsx"), "utf8")), origAppSha);
-      });
-    }
+    });
   } finally {
     if (srv?.server) await new Promise((resolve) => srv.server.close(resolve));
     rmSync(workDir, { recursive: true, force: true, maxRetries: 5 });

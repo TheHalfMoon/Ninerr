@@ -6,6 +6,17 @@ export interface LedgerEntry {
   amount: number;
 }
 
+type SortMode = "manual" | "asc" | "desc";
+type InputEvt = { target: { value: string } };
+type TransferLike = { getData(format: string): string };
+type DragLikeEvent = { preventDefault(): void; dataTransfer?: DataTransfer | null };
+
+function nextSortMode(current: SortMode): SortMode {
+  if (current === "manual") return "asc";
+  if (current === "asc") return "desc";
+  return "manual";
+}
+
 function cn(...parts: Array<string | false | null | undefined>): string {
   return parts.filter(Boolean).join(" ");
 }
@@ -22,7 +33,7 @@ export function App() {
   const [modalOpen, setModalOpen] = useState(false);
   const [modalNote, setModalNote] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
-  const [sortMode, setSortMode] = useState<"manual" | "asc" | "desc">("manual");
+  const [sortMode, setSortMode] = useState<SortMode>("manual");
   const [page, setPage] = useState(0);
   const [compactMode, setCompactMode] = useState<boolean>(() => {
     try {
@@ -136,11 +147,13 @@ export function App() {
     }
   };
 
-  const handleDropRow = (targetIdx: number, dataTransfer?: DataTransfer | null) => {
+  const handleDropRow = (targetIdx: number, dataTransfer?: TransferLike | null) => {
+    if (!Number.isInteger(targetIdx) || targetIdx < 0) return;
     const raw = dataTransfer?.getData("text/plain");
     const parsed = raw !== undefined && raw !== "" ? Number(raw) : dragIndex;
-    if (parsed === null || Number.isNaN(parsed) || parsed === targetIdx) return;
+    if (parsed === null || !Number.isInteger(parsed) || parsed < 0 || parsed === targetIdx) return;
     setRows((prev) => {
+      if (parsed >= prev.length || targetIdx >= prev.length) return prev;
       const next = prev.slice();
       const [moved] = next.splice(parsed, 1);
       if (!moved) return prev;
@@ -191,14 +204,14 @@ export function App() {
                 data-testid="input-title"
                 placeholder="Entry title"
                 value={titleInput}
-                onChange={(e: any) => setTitleInput(e.target.value)}
+                onChange={(e: InputEvt) => setTitleInput(e.target.value)}
               />
               <input
                 type="number"
                 data-testid="input-amount"
                 placeholder="Amount"
                 value={amountInput}
-                onChange={(e: any) => setAmountInput(e.target.value)}
+                onChange={(e: InputEvt) => setAmountInput(e.target.value)}
               />
               <button type="submit" data-testid="submit-entry" className="btn-primary bg-blue-600 text-white">Add Entry</button>
             </form>
@@ -210,12 +223,12 @@ export function App() {
                 data-testid="search-input"
                 placeholder="Filter rows"
                 value={searchQuery}
-                onChange={(e: any) => { setSearchQuery(e.target.value); setPage(0); }}
+                onChange={(e: InputEvt) => { setSearchQuery(e.target.value); setPage(0); }}
               />
               <button
                 type="button"
                 data-testid="sort-amount-btn"
-                onClick={() => setSortMode((v) => (v === "manual" ? "asc" : v === "asc" ? "desc" : "manual"))}
+                onClick={() => setSortMode(nextSortMode)}
               >
                 Sort {sortMode}
               </button>
@@ -232,13 +245,13 @@ export function App() {
                   data-testid="ledger-row"
                   data-row-id={entry.id}
                   draggable={true}
-                  onDragStart={(e: any) => {
+                  onDragStart={(e: DragLikeEvent) => {
                     const globalIdx = rows.findIndex((r) => r.id === entry.id);
                     setDragIndex(globalIdx);
                     e.dataTransfer?.setData("text/plain", String(globalIdx));
                   }}
-                  onDragOver={(e: any) => e.preventDefault()}
-                  onDrop={(e: any) => {
+                  onDragOver={(e: DragLikeEvent) => e.preventDefault()}
+                  onDrop={(e: DragLikeEvent) => {
                     e.preventDefault();
                     const globalIdx = rows.findIndex((r) => r.id === entry.id);
                     handleDropRow(globalIdx, e.dataTransfer);
@@ -251,7 +264,7 @@ export function App() {
                     data-testid={`move-up-${idx}`}
                     onClick={() => {
                       const globalIdx = rows.findIndex((r) => r.id === entry.id);
-                      if (globalIdx > 0) handleDropRow(globalIdx - 1, { getData: () => String(globalIdx) } as any);
+                      if (globalIdx > 0) handleDropRow(globalIdx - 1, { getData: () => String(globalIdx) });
                     }}
                   >
                     Move
@@ -283,7 +296,7 @@ export function App() {
             type="text"
             data-testid="modal-note-input"
             value={modalNote}
-            onChange={(e: any) => setModalNote(e.target.value)}
+            onChange={(e: InputEvt) => setModalNote(e.target.value)}
           />
         </div>
       )}

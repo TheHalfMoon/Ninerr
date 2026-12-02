@@ -5,9 +5,9 @@
 This report records the independent qualification of `@ninerr/studio-host` redesign capabilities (`analyzeCodebase`, `planRedesign`, `applyRedesignPlan`, `rollbackRedesign`, `verifyCssTokenPatchInvariance`, and `verifyFunctionalInvariance`) across:
 
 1. **Real-Browser 11-Contract Interactive Web App E2E Qualification** ([tests/redesign-functional-journey.test.mjs](../../tests/redesign-functional-journey.test.mjs) + [tests/fixtures/redesign-functional-app/](../../tests/fixtures/redesign-functional-app/App.tsx)) executed in headless Microsoft Edge via `@ninerr/vision` (`withContainedBrowser`).
-2. **Isolated 6-Application Source Dogfooding Suite** executed offline against temporary copies under `D:\ninerr-tmp\dogfood-w3\` (source/config files only, `node_modules`/build outputs excluded, every isolated copy deleted immediately after byte-for-byte SHA-256 rollback verification).
+2. **Isolated 6-Application Source Dogfooding Suite** executed offline against temporary scratch copies outside every canonical workspace (source/config files only, `<= 512 KB` per file, dependencies and build outputs excluded, every isolated copy deleted immediately after byte-for-byte SHA-256 rollback verification).
 
-All checks ran offline with zero network egress to external origins.
+All checks ran locally with zero network egress to external origins (`cdpBlocked = []`, `networkAttempts = 0`).
 
 ---
 
@@ -24,7 +24,7 @@ All checks ran offline with zero network egress to external origins.
   - **Run 2 (Tier 3 AST-Verified Structural Styling Patch):** Added inline visual header styling (`letterSpacing: "0.01em"`, `borderBottomWidth: "2px"`) via `explicitPatches` on `App.tsx`.
 - **Browser Assertions (`Edge`, `1280x800`, 3-layer egress containment):**
   - Confirmed computed `--accent-primary` updated from `#2563eb` to `#0f766e`, `.app-shell` class updated to `rounded-2xl`, and header `letterSpacing` updated to `0.01em`.
-  - Confirmed `cdpBlocked` egress count = `0` and browser runtime error count = `0`.
+  - Confirmed `cdpBlocked` egress count = `0` and browser runtime/`console.error` count = `0`.
   - Confirmed reverse rollback (`Run 2` then `Run 1`) restored both `styles.css` and `App.tsx` to exact pre-redesign SHA-256 digests (`0` diff bytes).
 
 ### 11 Interactive Runtime Contracts Matrix
@@ -47,19 +47,30 @@ All checks ran offline with zero network egress to external origins.
 
 ## 3. Isolated 6-Application Dogfooding Results
 
-Each application was evaluated in a transient isolated source-only copy (`<= 512 KB` per file; dependencies and build artifacts excluded). No live workspace files were touched.
+Each application was evaluated in a transient isolated source-only copy using the shared anonymization convention established in [DOGFOODING_2026-11-27.md](./DOGFOODING_2026-11-27.md) (no local workstation paths or proprietary repository identifiers committed).
 
-| App Slug | Source Location | Copied / Scanned Files | Detected Frameworks & Styling | Discovered Metrics (`cssTokens` / `hooks` / `handlers` / `testIds`) | Plan Applied | Invariance & Parser Verification | Reverse SHA-256 Rollback |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| `zain-web` | `<local-zain-app>` (`D:\Zain-Dev\apps\web`) | `1840` / `600` (scan cap) | `react-vite` · `css-variables`, `tailwind-v4` | `647` / `1051` / `613` / `4` | `16` files (`1` Tier 1 CSS + `15` Tier 2 TSX) | `1/1` CSS invariance + `15/15` AST invariance & `@babel/parser` PASS | **PASS** (`0` mismatches) |
-| `docsign-web` | `<local-docsign-app>` (`1185` source files) | `1185` / `600` (scan cap) | `nextjs`, `react` · `css-modules`, `css-variables`, `tailwind-v3` | `60` / `955` / `621` / `0` | `64` files (`1` Tier 1 CSS + `63` Tier 2 TSX, patch cap) | `1/1` CSS invariance + `63/63` AST invariance & `@babel/parser` PASS | **PASS** (`0` mismatches) |
-| `medscale-web` | `<local-medscale-app>` (`D:\MedScale\web`) | `44` / `38` | `nextjs`, `react` · `css-variables` | `43` / `14` / `7` / `0` | `1` file (`src/app/globals.css`, Tier 1 CSS) | `1/1` CSS invariance PASS | **PASS** (`0` mismatches) |
-| `bostan-ui` | `<local-bostan-app>` (`D:\Bostan-desktop-20261110\ui`) | `2883` / `600` (scan cap) | `react-vite` · `css-variables`, `tailwind-v4` | `1871` / `2329` / `1995` / `205` | `64` files (`1` Tier 1 CSS + `63` Tier 2 TSX, patch cap) | `1/1` CSS invariance + `63/63` AST invariance & `@babel/parser` PASS | **PASS** (`0` mismatches) |
-| `montral-web` | `<local-montral-app>` (`D:\Montral-engineering\apps\web`) | `166` / `164` | `react`, `astro` · `css-variables` | `42` / `431` / `418` / `0` | `1` file (`src/styles/global.css`, Tier 1 CSS) | `1/1` CSS invariance PASS | **PASS** (`0` mismatches) |
-| `wispral-omalla` | `<local-omalla-app>` (`D:\Wispral-Master\Wispral\services\omalla`) | `149` / `109` | `static-html` · `css-variables` | `38` / `0` / `0` / `0` | `1` file (`apps/dashboard/public/styles.css`, Tier 1 CSS) | `1/1` CSS invariance PASS | **PASS** (`0` mismatches) |
+### Exact `planRedesign` Transformation Inputs Applied
+
+- **Tier 1 (`cssTokenUpdates`):** Selected up to `3` discovered CSS custom properties per workspace from `analyzeCodebase().tokens`:
+  - `app-gamma-web`: `{ "--app-scrollbar-width": "12px", "--control-radius": "0.75rem", "--sidebar-content-inset": "0.75rem" }`
+  - `app-alpha`: `{ "--background": "215 28% 17%", "--foreground": "215 28% 17%", "--muted": "215 28% 17%" }`
+  - `app-epsilon`: `{ "--bg": "#0f766e", "--bg-1": "#0f766e", "--bg-2": "#0f766e" }`
+  - `app-delta`: `{ "--offline-background": "#0f766e", "--offline-foreground": "#0f766e", "--offline-muted": "#0f766e" }`
+  - `app-zeta`: `{ "--bg": "#0f766e", "--surface-2": "#0f766e", "--line": "#0f766e" }`
+  - `app-eta`: `{ "--accent-light": "#0f766e", "--accent-dark": "#0f766e", "--accent-primary": "#0f766e" }` (first 3 hex custom properties discovered in `apps/dashboard/public/styles.css`)
+- **Tier 2 (`jsxClassReplacements`):** Up to `3` matching Tailwind utility replacements discovered in each workspace's `.tsx`/`.jsx` files from candidate map `{ "rounded-md": "rounded-xl", "rounded-lg": "rounded-2xl", "p-4": "p-5", "p-6": "p-7", "gap-4": "gap-5", "gap-2": "gap-3", "shadow-sm": "shadow-md" }` -> matched `{ "rounded-md": "rounded-xl", "rounded-lg": "rounded-2xl", "p-4": "p-5" }` in `app-gamma-web`, `app-alpha`, and `app-delta`, and `{}` (empty, Tier 1 CSS only) in non-Tailwind targets `app-epsilon`, `app-zeta`, and `app-eta`.
+
+| Anonymized Target | Copied / Scanned Files | Detected Frameworks & Styling | Discovered Metrics (`cssTokens` / `hooks` / `handlers` / `testIds`) | Plan Applied | Invariance & Parser Verification | Reverse SHA-256 Rollback |
+| --- | --- | --- | --- | --- | --- | --- |
+| `app-gamma-web` | `1840` / `600` (scan cap) | `react-vite` · `css-variables`, `tailwind-v4` | `647` / `1051` / `613` / `4` | `16` files (`1` Tier 1 CSS + `15` Tier 2 TSX) | `1/1` CSS invariance + `15/15` AST invariance & `@babel/parser` PASS | **PASS** (`0` mismatches) |
+| `app-alpha` | `1185` / `600` (scan cap) | `nextjs`, `react` · `css-modules`, `css-variables`, `tailwind-v3` | `60` / `955` / `621` / `0` | `64` files (`1` Tier 1 CSS + `63` Tier 2 TSX, patch cap) | `1/1` CSS invariance + `63/63` AST invariance & `@babel/parser` PASS | **PASS** (`0` mismatches) |
+| `app-epsilon` | `44` / `38` | `nextjs`, `react` · `css-variables` | `43` / `14` / `7` / `0` | `1` file (`src/app/globals.css`, Tier 1 CSS) | `1/1` CSS invariance PASS | **PASS** (`0` mismatches) |
+| `app-delta` | `2883` / `600` (scan cap) | `react-vite` · `css-variables`, `tailwind-v4` | `1871` / `2329` / `1995` / `205` | `64` files (`1` Tier 1 CSS + `63` Tier 2 TSX, patch cap) | `1/1` CSS invariance + `63/63` AST invariance & `@babel/parser` PASS | **PASS** (`0` mismatches) |
+| `app-zeta` | `166` / `164` | `react`, `astro` · `css-variables` | `42` / `431` / `418` / `0` | `1` file (`src/styles/global.css`, Tier 1 CSS) | `1/1` CSS invariance PASS | **PASS** (`0` mismatches) |
+| `app-eta` | `149` / `109` | `static-html` · `css-variables` | `38` / `0` / `0` / `0` | `1` file (`apps/dashboard/public/styles.css`, Tier 1 CSS) | `1/1` CSS invariance PASS | **PASS** (`0` mismatches) |
 
 ### Operational Notes Observed Across the 6 Codebases
 
 - **Aggregate Patches Verified:** `147` files patched across all `6` isolated workspaces (`6` Tier 1 CSS stylesheets + `141` Tier 2 TSX/JSX component files), with `100%` passing CSS/AST invariance checks, `141/141` parsing cleanly with `@babel/parser`, and `6/6` rolling back with `0` SHA-256 byte mismatches.
-- **Bounded Scanning & Batch Caps Behaved as Designed:** Large monorepo apps (`zain-web`, `docsign-web`, `bostan-ui`) cleanly enforced `REDESIGN_LIMITS.maxScanFiles` (`600`) and `REDESIGN_LIMITS.maxPatchFiles` (`64`) without timeout or OOM, and non-Tailwind codebases (`medscale-web`, `montral-web`, `wispral-omalla`) applied Tier 1 CSS custom-property redesigns cleanly.
+- **Bounded Scanning & Batch Caps Behaved as Designed:** Large monorepo apps (`app-gamma-web`, `app-alpha`, `app-delta`) cleanly enforced `REDESIGN_LIMITS.maxScanFiles` (`600`) and `REDESIGN_LIMITS.maxPatchFiles` (`64`) without timeout or OOM, and non-Tailwind codebases (`app-epsilon`, `app-zeta`, `app-eta`) applied Tier 1 CSS custom-property redesigns cleanly.
 - **No Unhandled Failures:** Zero `StudioError` exceptions or partial-write failures occurred across the 6-app suite.
