@@ -1,7 +1,7 @@
 # Ninerr v0.1.0 Design Polish & Multimodal Evaluation Evidence (2026-12-02)
 
 - **Branch:** `feat/v0-1-0-product-polish-and-design-quality` (built on Wave 4 baseline `9679cdbc45180279b0fde06cfaf18a5d1e724940` / `19211d5`)
-- **Human Evaluation Status:** `isHumanJudgment: false` (`humanRubricStatus: "unmeasured-pending-human-evaluation"`, `humanAesthetic: null`, `humanUx: null`) — every qualitative score in Section 3 is **AI evaluation evidence**, never human evaluation evidence.
+- **Human Evaluation Status:** `isHumanJudgment: false` (`humanRubricStatus: "unmeasured-pending-human-evaluation"`, `humanAesthetic: null`, `humanUx: null`) — every qualitative score in Section 4 is **AI evaluation evidence**, never human evaluation evidence.
 - **Deterministic Network Egress:** `0` unmocked network requests (`cdpBlockedRequests = 0`, `networkAttempts = 0`).
 
 ---

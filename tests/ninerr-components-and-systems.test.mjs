@@ -79,7 +79,7 @@ test("Ninerr Native Component Library covers all 8 categories with 48 valid, acc
       assert.equal(planned.dropped, 0, `${comp.id} node ${node.id} (${node.props?.tag}) dropped ${planned.dropped} items`);
     }
 
-    // Zero major accessibility errors across all 41 components.
+    // Zero major accessibility errors across all 48 components.
     const a11y = auditAccessibility(toNeutralTree(doc, built.rootNodeId));
     const majors = a11y.findings.filter((f) => f.severity === "major");
     assert.deepEqual(majors, [], `${comp.id} major a11y findings: ${JSON.stringify(majors)}`);
