@@ -54,10 +54,10 @@ Each application was evaluated in a transient isolated source-only copy using th
 - **Tier 1 (`cssTokenUpdates`):** Selected up to `3` discovered CSS custom properties per workspace from `analyzeCodebase().tokens`:
   - `app-gamma-web`: `{ "--app-scrollbar-width": "12px", "--control-radius": "0.75rem", "--sidebar-content-inset": "0.75rem" }`
   - `app-alpha`: `{ "--background": "215 28% 17%", "--foreground": "215 28% 17%", "--muted": "215 28% 17%" }`
-  - `app-epsilon`: `{ "--bg": "#0f766e", "--bg-1": "#0f766e", "--bg-2": "#0f766e" }`
+  - `app-epsilon`: `{ "--bg": "#0f766e", "--bg-elevated": "#0f766e", "--bg-surface": "#0f766e" }` (updates `9` CSS custom property declarations across `src/app/globals.css`)
   - `app-delta`: `{ "--offline-background": "#0f766e", "--offline-foreground": "#0f766e", "--offline-muted": "#0f766e" }`
   - `app-zeta`: `{ "--bg": "#0f766e", "--surface-2": "#0f766e", "--line": "#0f766e" }`
-  - `app-eta`: `{ "--accent-light": "#0f766e", "--accent-dark": "#0f766e", "--accent-primary": "#0f766e" }` (first 3 hex custom properties discovered in `apps/dashboard/public/styles.css`)
+  - `app-eta`: `{ "--bg": "#0f766e", "--bg-glow": "#0f766e", "--panel": "#0f766e" }` (updates `6` CSS custom property declarations in `apps/dashboard/public/styles.css`)
 - **Tier 2 (`jsxClassReplacements`):** Up to `3` matching Tailwind utility replacements discovered in each workspace's `.tsx`/`.jsx` files from candidate map `{ "rounded-md": "rounded-xl", "rounded-lg": "rounded-2xl", "p-4": "p-5", "p-6": "p-7", "gap-4": "gap-5", "gap-2": "gap-3", "shadow-sm": "shadow-md" }` -> matched `{ "rounded-md": "rounded-xl", "rounded-lg": "rounded-2xl", "p-4": "p-5" }` in `app-gamma-web`, `app-alpha`, and `app-delta`, and `{}` (empty, Tier 1 CSS only) in non-Tailwind targets `app-epsilon`, `app-zeta`, and `app-eta`.
 
 | Anonymized Target | Copied / Scanned Files | Detected Frameworks & Styling | Discovered Metrics (`cssTokens` / `hooks` / `handlers` / `testIds`) | Plan Applied | Invariance & Parser Verification | Reverse SHA-256 Rollback |
