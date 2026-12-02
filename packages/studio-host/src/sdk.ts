@@ -98,3 +98,9 @@ export {
   BENCHMARK_RUBRIC,
   runBenchmarkSuite,
 } from "./benchmark.ts";
+
+export {
+  WORKFLOW_STAGES,
+  runDesignWorkflow,
+  type WorkflowOptions,
+} from "./workflow.ts";

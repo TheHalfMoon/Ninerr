@@ -1,8 +1,8 @@
 // Extended Ninerr CLI subcommands dispatched from bin/ninerr.mjs (`ninerr design ...`,
 // `ninerr motion ...`, `ninerr components ...`, `ninerr tokens ...`, and subsequent product commands).
 // Pure local execution, zero network.
-import { closeSync, constants, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readSync, realpathSync } from "node:fs";
-import { basename, dirname, join, parse as parsePath, resolve } from "node:path";
+import { closeSync, constants, existsSync, fstatSync, mkdirSync, openSync, readdirSync, readSync, realpathSync } from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
 import { randomUUID } from "node:crypto";
 import {
   NINERR_COMPONENT_CATEGORIES,
@@ -27,7 +27,7 @@ import {
   planDesignDirections,
   renderSkillMarkdown,
 } from "@ninerr/design-intelligence";
-import { compileTokens, createDocument, newDesignSystemProps, setToken } from "@ninerr/document-model";
+import { compileTokens, createDocument } from "@ninerr/document-model";
 import { applyTransaction } from "@ninerr/history";
 import { LEGACY_PROJECT_DIRECTORY, createProject, openProject } from "@ninerr/persistence";
 import {
@@ -38,13 +38,22 @@ import {
   renderAndInspect,
 } from "@ninerr/vision";
 import { BENCHMARK_CATEGORIES, BENCHMARK_RUBRIC, runBenchmarkSuite } from "./benchmark.ts";
-import { exportAstro, exportHtml, exportJsx, exportSvelte, exportTailwind, exportVue } from "./code.ts";
-import { auditDesignSystem, compileBreakpointsStylesheet, planRegistryItemUpdate } from "./design-system-ops.ts";
+import { auditDesignSystem, planRegistryItemUpdate } from "./design-system-ops.ts";
 import { resolveProjectsFolder } from "./projects-folder.ts";
 import { analyzeCodebase, applyRedesignPlan, assertNoSymlinkPath, assertWorkspaceRoot, planRedesign, rollbackRedesign } from "./redesign.ts";
 import { captureUrlReferenceMetrics, createLocalReferencePack, ensureRealDirectory, extractPatternsFromSource, listLocalReferencePacks, validatePackFileName, writeLocalReferencePack } from "./research.ts";
 import { exportDtcgTokens } from "./tokens-dtcg.ts";
 import { writeTrustedBytes, writeTrustedFile } from "./trusted-file.ts";
+import {
+  WORKFLOW_EXPORT_FORMATS,
+  buildDomainSeededDocument,
+  checkLeafFileWritable,
+  formatDocumentExport,
+  lstatOrNull,
+  runDesignWorkflow,
+  sanitizeProjectTitle,
+  validateSafePathSegments,
+} from "./workflow.ts";
 
 export interface CliRunOptions {
   version: string;
@@ -53,55 +62,11 @@ export interface CliRunOptions {
   stderr?: (text: string) => void;
 }
 
-export const EXTENDED_CLI_COMMANDS = Object.freeze(["design", "motion", "components", "tokens", "preview", "critique", "audit", "improve", "redesign", "init", "quickstart", "connect", "export", "research", "benchmark"]);
+export const EXTENDED_CLI_COMMANDS = Object.freeze(["design", "motion", "components", "tokens", "preview", "critique", "audit", "improve", "redesign", "init", "quickstart", "workflow", "connect", "export", "research", "benchmark"]);
 const BOOLEAN_FLAGS = new Set(["json", "help", "allow-ambient", "vision", "dry-run", "reduced-motion", "force", "allow-network", "replace"]);
 const MAX_CLI_FILE_BYTES = 2 * 1024 * 1024;
 const FORBIDDEN_OBJECT_KEYS = new Set(["__proto__", "constructor", "prototype"]);
-const PROJECT_TITLE_MAX_LEN = 160;
-const TITLE_DISALLOWED_RE = /[\u0000-\u001f\u007f-\u009f\u202A-\u202E\u2066-\u2069]/u;
 const MAX_JSON_GUARD_DEPTH = 64;
-
-function lstatOrNull(targetPath: string) {
-  try {
-    return lstatSync(targetPath);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException)?.code === "ENOENT") return null;
-    throw error;
-  }
-}
-
-function validateSafePathSegments(
-  rawOpt: string,
-  flagLabel: string,
-  kind: "file" | "dir",
-): string {
-  if (/[\u0000-\u001f\u007f-\u009f]/u.test(rawOpt)) {
-    throw new Error(`${flagLabel} ${JSON.stringify(rawOpt)} contains control characters`);
-  }
-  const resolved = assertNoSymlinkPath(resolve(rawOpt), `${flagLabel} path`);
-  const parsed = parsePath(resolved);
-  const tail = resolved.slice(parsed.root.length);
-  const segments = tail.split(/[/\\]+/u).filter(Boolean);
-  if (segments.length === 0) {
-    throw new Error(
-      kind === "file"
-        ? `${flagLabel} ${JSON.stringify(rawOpt)} must name a file`
-        : `${flagLabel}: choose a project subfolder, not the filesystem root`,
-    );
-  }
-  for (const seg of segments) {
-    if (/[<>:"|?*]/u.test(seg)) {
-      throw new Error(`${flagLabel} ${JSON.stringify(rawOpt)} contains forbidden path characters`);
-    }
-    if (/[ .]$/u.test(seg)) {
-      throw new Error(`${flagLabel} ${JSON.stringify(rawOpt)} must not have segments ending in a dot or space`);
-    }
-    if (/^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:[\s.]|$)/iu.test(seg)) {
-      throw new Error(`${flagLabel} ${JSON.stringify(rawOpt)} uses a reserved device name`);
-    }
-  }
-  return resolved;
-}
 
 function validateOutputFileTarget(rawOpt: string, flagLabel = "--out"): string {
   return validateSafePathSegments(rawOpt, flagLabel, "file");
@@ -109,40 +74,6 @@ function validateOutputFileTarget(rawOpt: string, flagLabel = "--out"): string {
 
 function validateDirectoryTarget(rawOpt: string, flagLabel = "project directory"): string {
   return validateSafePathSegments(rawOpt, flagLabel, "dir");
-}
-
-function sanitizeProjectTitle(explicitName: string | undefined, derivedFallback: string): string {
-  if (explicitName !== undefined) {
-    if (TITLE_DISALLOWED_RE.test(explicitName)) {
-      throw new Error("--name must not contain control or bidirectional override characters");
-    }
-    const trimmed = explicitName.trim();
-    if (trimmed.length === 0 || trimmed.length > PROJECT_TITLE_MAX_LEN) {
-      throw new Error(`--name must be 1..${PROJECT_TITLE_MAX_LEN} characters`);
-    }
-    return trimmed;
-  }
-  const cleaned = derivedFallback.replace(/[\u0000-\u001f\u007f-\u009f\u202A-\u202E\u2066-\u2069]/gu, " ").trim().slice(0, PROJECT_TITLE_MAX_LEN).trim();
-  return cleaned.length > 0 ? cleaned : "Ninerr Project";
-}
-
-function checkLeafFileWritable(
-  filePath: string,
-  rawOpt: string,
-  replace: boolean,
-  commandLabel: string,
-  flagLabel = "--out",
-): string | null {
-  const existing = lstatOrNull(filePath);
-  if (existing !== null) {
-    if (existing.isSymbolicLink() || !existing.isFile()) {
-      throw new Error(`${flagLabel} ${JSON.stringify(rawOpt)} must be a regular non-symlink file`);
-    }
-    if (!replace) {
-      return `${commandLabel}: ${filePath} already exists (pass --replace to overwrite)\n`;
-    }
-  }
-  return null;
 }
 
 function assertSafeJsonValue(value: unknown, label: string, depth = 0): void {
@@ -476,124 +407,6 @@ function patchCodexTomlConfig(
   }
   while (outLines.length > 0 && outLines[outLines.length - 1] === "") outLines.pop();
   return `${outLines.join("\n")}\n`;
-}
-
-function buildDomainSeededDocument({
-  title,
-  domain,
-  themePreference = "system",
-  documentId = `doc-${randomUUID().slice(0, 12)}`,
-}: {
-  title: string;
-  domain: string;
-  themePreference?: "light" | "dark" | "system";
-  documentId?: string;
-}) {
-  if (!ARCHETYPE_IDS.includes(domain as any)) {
-    throw new Error(`unknown domain ${JSON.stringify(domain)} (choose ${ARCHETYPE_IDS.join(", ")})`);
-  }
-  const planned = planDesignDirections({
-    domain,
-    productName: title,
-    density: DOMAIN_ARCHETYPES[domain as keyof typeof DOMAIN_ARCHETYPES]?.defaultDensity ?? "balanced",
-    themePreference,
-  });
-  const dir = planned.directions[0];
-  const dsProps = newDesignSystemProps();
-  dsProps.collections = [{
-    id: "theme",
-    name: "Theme",
-    modes: [{ id: "light", name: "Light" }, { id: "dark", name: "Dark" }],
-    defaultMode: themePreference === "dark" ? "dark" : "light",
-  }];
-  dsProps.brief = {
-    domain,
-    productName: title,
-    density: DOMAIN_ARCHETYPES[domain as keyof typeof DOMAIN_ARCHETYPES]?.defaultDensity ?? "balanced",
-    themePreference,
-    aestheticDirection: dir.name,
-  };
-  dsProps.breakpoints = [
-    { id: "mobile", name: "Mobile", maxWidth: 640 },
-    { id: "desktop", name: "Desktop", minWidth: 1024 },
-  ];
-  const bpCss = compileBreakpointsStylesheet(
-    dsProps.breakpoints,
-    {
-      mobile: "[data-ninerr-page] { padding: 16px; gap: 16px; }",
-      desktop: "[data-ninerr-page] { padding: 32px; gap: 24px; }",
-    },
-  );
-  let doc = createDocument({
-    id: documentId,
-    name: title,
-    nodes: [
-      { id: "ds-main", type: "design-system", props: dsProps },
-      {
-        id: "frame-root",
-        type: "frame",
-        props: {
-          name: title,
-          tag: "main",
-          style: {
-            width: "100%",
-            "max-width": "1200px",
-            margin: "0 auto",
-            padding: "24px",
-            display: "flex",
-            "flex-direction": "column",
-            gap: "24px",
-            background: "var(--bg-canvas)",
-            color: "var(--text-primary)",
-            "font-family": "var(--font-body)",
-          },
-          stylesheet: bpCss,
-        },
-        children: [],
-      },
-    ],
-  });
-  let txSeq = 0;
-  const applyOps = (ops: any[]) => {
-    if (!Array.isArray(ops) || ops.length === 0) return;
-    txSeq += 1;
-    doc = applyTransaction(doc, {
-      id: `cli-init-tx-${txSeq}`,
-      actor: "ninerr-cli",
-      operations: ops,
-    }).document;
-  };
-  for (const tok of dir.tokens) {
-    applyOps(setToken(doc, {
-      name: tok.name,
-      type: tok.type,
-      collection: "theme",
-      values: { light: tok.light, dark: tok.dark ?? tok.light },
-      ...(tok.description ? { description: tok.description } : {}),
-    }));
-  }
-  return { doc, direction: dir.name, tokenCount: dir.tokens.length };
-}
-
-function formatDocumentExport(doc: any, targetId: string, format: string): { text: string; componentName: string; layers: number } {
-  if (format === "html") {
-    const res = exportHtml(doc, targetId);
-    return { text: res.html, componentName: res.componentName, layers: res.layers };
-  }
-  if (format === "vue" || format === "svelte" || format === "astro") {
-    const res = format === "vue" ? exportVue(doc, targetId) : format === "svelte" ? exportSvelte(doc, targetId) : exportAstro(doc, targetId);
-    return { text: res.code, componentName: res.componentName, layers: res.layers };
-  }
-  const res = format === "tailwind" ? exportTailwind(doc, targetId) : exportJsx(doc, targetId);
-  const emitted = format === "tsx"
-    ? `import type React from "react";\n\n${res.code.replace(/^(export function [A-Za-z0-9_]+\(\)) \{/mu, "$1: React.JSX.Element {")}`
-    : res.code;
-  const css = [res.tokens, res.stylesheet].filter((p): p is string => typeof p === "string" && p !== "").join("\n");
-  return {
-    text: css === "" ? emitted : `${emitted}\n\n/* Its stylesheet:\n${css.replace(/\*\//gu, "* /")}\n*/\n`,
-    componentName: res.componentName,
-    layers: res.layers,
-  };
 }
 
 function readBoundedTextFile(filePath: string, commandLabel: string): string {
@@ -2060,6 +1873,72 @@ export async function runCliCommand(command: string, args: string[], options: Cl
 
       err(`ninerr benchmark: unknown subcommand ${JSON.stringify(sub)}\n`);
       return 2;
+    }
+
+    if (command === "workflow") {
+      if (flags.help === true || positionals[0] === "help") {
+        out([
+          "Ninerr 10-Stage Autonomous Product Design Workflow:",
+          "  ninerr workflow [<out-dir>] [--name <title>] [--domain <archetype>] [--locale <bcp47>] [--direction <ltr|rtl|auto>] [--theme <light|dark|system>] [--format <html|jsx|tsx|tailwind|vue|svelte|astro>] [--vision] [--replace] [--json]",
+        ].join("\n") + "\n");
+        return 0;
+      }
+      if (positionals.length > 1) {
+        err(`ninerr workflow: unexpected positional argument ${JSON.stringify(positionals[1])} (pass at most one output folder)\n`);
+        return 2;
+      }
+      const domain = requireFlagValue("domain") ?? "enterprise-saas";
+      const outDirOpt = requireFlagValue("out-dir") ?? positionals[0];
+      const validatedOutDir = outDirOpt !== undefined ? validateDirectoryTarget(outDirOpt, "workflow output directory") : undefined;
+      const explicitName = requireFlagValue("name");
+      const productName = explicitName !== undefined
+        ? sanitizeProjectTitle(explicitName, "Ninerr Workspace")
+        : undefined;
+      const locale = requireFlagValue("locale");
+      const direction = requireFlagValue("direction") as "ltr" | "rtl" | "auto" | undefined;
+      const themePreference = (requireFlagValue("theme") ?? "system") as "light" | "dark" | "system";
+      const format = (requireFlagValue("format") ?? "tsx") as (typeof WORKFLOW_EXPORT_FORMATS)[number];
+      const audience = requireFlagValue("audience");
+      const density = requireFlagValue("density") as "compact" | "balanced" | "spacious" | undefined;
+
+      const result = await runDesignWorkflow({
+        ...(productName !== undefined ? { productName } : {}),
+        domain,
+        ...(audience !== undefined ? { audience } : {}),
+        ...(density !== undefined ? { density } : {}),
+        themePreference,
+        ...(locale !== undefined ? { locale } : {}),
+        ...(direction !== undefined ? { direction } : {}),
+        format,
+        vision: flags.vision === true,
+        replace: flags.replace === true,
+        ...(validatedOutDir !== undefined ? { outDir: validatedOutDir } : {}),
+      });
+
+      if (asJson) {
+        out(`${JSON.stringify({
+          stages: result.stages,
+          stageCount: result.stageCount,
+          documentId: result.documentId,
+          productName: result.productName,
+          domain: result.domain,
+          rtl: result.rtl,
+          direction: result.direction,
+          format: result.format,
+          durationMs: result.durationMs,
+          critiqueSummary: result.critique.summary,
+          wcagScope: result.wcagScope,
+          persisted: result.persisted,
+        }, null, 2)}\n`);
+      } else {
+        out(`Ninerr 10-Stage Workflow complete in ${result.durationMs}ms (domain=${result.domain}, rtl=${result.rtl}, direction="${result.direction}")\n`);
+        out(`  Stages (${result.stageCount}): ${result.stages.map((s) => s.stage).join(" -> ")}\n`);
+        out(`  Critique: errors=${result.critique.summary.errors}, warnings=${result.critique.summary.warnings}, defectScore=${result.critique.summary.defectScore}\n`);
+        if (result.persisted) {
+          out(`  Project: ${result.persisted.projectDir}\n  HTML:    ${result.persisted.htmlPath}\n  Code:    ${result.persisted.codePath}\n  Tokens:  ${result.persisted.dtcgPath}\n`);
+        }
+      }
+      return 0;
     }
 
     err(`ninerr: unknown command ${JSON.stringify(command)}\n`);

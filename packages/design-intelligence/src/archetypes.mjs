@@ -265,9 +265,63 @@ export const DOMAIN_ARCHETYPES = Object.freeze({
       "Color-only severity dots without text or icon reinforcement.",
     ]),
   }),
+  "ai-workspace": Object.freeze({
+    id: "ai-workspace",
+    title: "AI Chat, Agents & Multimodal Workspaces",
+    summary: "Streaming conversational canvases with explicit tool-execution transparency, approval gates, citation provenance, and persistent prompt controls.",
+    defaultDensity: "balanced",
+    defaultTheme: "dark",
+    typography: Object.freeze({
+      headingFamily: "'Inter', 'Geist', system-ui, -apple-system, sans-serif",
+      bodyFamily: "'Inter', 'Geist', system-ui, -apple-system, sans-serif",
+      monoFamily: "'JetBrains Mono', 'Fira Code', ui-monospace, monospace",
+      baseSizePx: 15,
+      scaleRatio: 1.25,
+      measureCh: 68,
+    }),
+    colorGuidance: Object.freeze({
+      contrastTarget: "WCAG AA+ across streaming prose, code blocks, tool cards, and approval prompts.",
+      restraint: "Calm canvas differentiating user prompts, model responses, and inspected tool calls via subtle surface shifts and 1px hairline borders.",
+    }),
+    layoutPrinciples: Object.freeze([
+      "Keep the prompt composer anchored and keyboard-reachable while preserving generous reading measure (62-68ch) for streamed prose.",
+      "Separate assistant prose, structured tool-call transcripts, citations, and destructive approval prompts with unmistakable visual boundaries.",
+      "Mirror navigation rails, message alignment, and step timelines cleanly via CSS logical properties for RTL/LTR workspaces.",
+    ]),
+    antiPatternsToAvoid: Object.freeze([
+      "Generic purple-neon chat bubbles with glowing drop shadows.",
+      "Silently executing destructive tool actions without a visible inline confirmation state.",
+      "Fixed viewport heights on message containers that clip code snippets or multi-script text.",
+    ]),
+  }),
 });
 
 export const ARCHETYPE_IDS = Object.freeze(Object.keys(DOMAIN_ARCHETYPES));
+const RTL_LOCALE_PREFIX_RE = /^(?:ar|he|fa|ur|ps|sd|yi)(?:-|$)/iu;
+const RTL_FONT_HEADING = "'Cairo', 'IBM Plex Sans Arabic', 'Noto Sans Arabic', system-ui, sans-serif";
+const RTL_FONT_BODY = "'IBM Plex Sans Arabic', 'Noto Sans Arabic', 'Cairo', system-ui, sans-serif";
+
+export function isRtlLocale(locale) {
+  return typeof locale === "string" && RTL_LOCALE_PREFIX_RE.test(locale.trim());
+}
+
+export function isRtlBrief(brief) {
+  if (!brief || typeof brief !== "object") return false;
+  if (brief.direction === "rtl") return true;
+  if (brief.direction === "ltr") return false;
+  return isRtlLocale(brief.locale);
+}
+
+export function rtlTypographyFor(typography) {
+  return Object.freeze({
+    headingFamily: RTL_FONT_HEADING,
+    bodyFamily: RTL_FONT_BODY,
+    monoFamily: typography.monoFamily,
+    baseSizePx: Math.max(15, typography.baseSizePx),
+    scaleRatio: typography.scaleRatio,
+    measureCh: typography.measureCh,
+  });
+}
 
 /** Resolve the closest domain archetype record (falls back to enterprise-saas for custom domains). */
 export function getDomainArchetype(domain) {
@@ -282,6 +336,7 @@ export function normalizeDesignBrief(input) {
   const problem = briefProblem(input);
   if (problem !== null) throw new Error(`invalid design brief: ${problem}`);
   const archetype = getDomainArchetype(input.domain);
+  const resolvedDirection = input.direction ?? (isRtlLocale(input.locale) ? "rtl" : undefined);
   return Object.freeze({
     productName: input.productName.trim(),
     domain: input.domain,
@@ -295,6 +350,8 @@ export function normalizeDesignBrief(input) {
     allowExpressiveMotion: input.allowExpressiveMotion === true,
     allowEditorialGradients: input.allowEditorialGradients === true,
     notes: input.notes,
+    ...(input.locale !== undefined ? { locale: input.locale } : {}),
+    ...(resolvedDirection !== undefined ? { direction: resolvedDirection } : {}),
   });
 }
 
@@ -490,6 +547,10 @@ const DIRECTION_PALETTES = Object.freeze({
 export function planDesignDirections(briefInput) {
   const brief = normalizeDesignBrief(briefInput);
   const archetype = getDomainArchetype(brief.domain);
+  const rtl = isRtlBrief(brief);
+  const baseTypo = rtl ? rtlTypographyFor(archetype.typography) : archetype.typography;
+  const rtlPrinciple = "Mirror horizontal rails, padding-inline, margin-inline, border-inline, and text-align: start for RTL scripts, keep Arabic letter-spacing at 0, and wrap mixed numbers/URLs in dir=\"auto\".";
+  const layoutBase = rtl ? [...archetype.layoutPrinciples, rtlPrinciple] : archetype.layoutPrinciples;
 
   const directionA = makeDirection({
     id: `${archetype.id}-precision`,
@@ -497,7 +558,7 @@ export function planDesignDirections(briefInput) {
     posture: "Calm, high-clarity structural precision with hairline borders and WCAG AA+ semantic contrast.",
     rationale: `Matches ${brief.productName}'s ${brief.domain} domain with restrained neutral elevation, crisp teal accent hierarchy, and zero visual bloat.`,
     palette: DIRECTION_PALETTES.precisionNeutral,
-    typography: archetype.typography,
+    typography: baseTypo,
     density: brief.density,
     radius: { sm: "6px", md: "10px", lg: "16px" },
     shadow: {
@@ -506,7 +567,7 @@ export function planDesignDirections(briefInput) {
       darkSm: "0 1px 2px rgba(0, 0, 0, 0.35)",
       darkMd: "0 10px 28px rgba(0, 0, 0, 0.45)",
     },
-    layoutStrategy: archetype.layoutPrinciples,
+    layoutStrategy: Object.freeze([...layoutBase]),
     antiPatternsToAvoid: archetype.antiPatternsToAvoid,
   });
 
@@ -517,12 +578,12 @@ export function planDesignDirections(briefInput) {
     rationale: `Elevates ${brief.productName} above generic template aesthetics by leaning into warm neutral contrast, confident scale contrast, and deliberate whitespace.`,
     palette: DIRECTION_PALETTES.warmEditorial,
     typography: Object.freeze({
-      headingFamily: "'Newsreader', 'Instrument Serif', Georgia, serif",
-      bodyFamily: archetype.typography.bodyFamily,
-      monoFamily: archetype.typography.monoFamily,
-      baseSizePx: Math.max(15, archetype.typography.baseSizePx),
-      scaleRatio: Math.max(1.25, archetype.typography.scaleRatio),
-      measureCh: Math.min(66, archetype.typography.measureCh),
+      headingFamily: rtl ? "'Amiri', 'Cairo', 'Noto Sans Arabic', Georgia, serif" : "'Newsreader', 'Instrument Serif', Georgia, serif",
+      bodyFamily: baseTypo.bodyFamily,
+      monoFamily: baseTypo.monoFamily,
+      baseSizePx: Math.max(15, baseTypo.baseSizePx),
+      scaleRatio: Math.max(1.25, baseTypo.scaleRatio),
+      measureCh: Math.min(66, baseTypo.measureCh),
     }),
     density: brief.density === "compact" ? "balanced" : "spacious",
     radius: { sm: "4px", md: "8px", lg: "12px" },
@@ -533,7 +594,7 @@ export function planDesignDirections(briefInput) {
       darkMd: "0 8px 24px rgba(0, 0, 0, 0.5)",
     },
     layoutStrategy: Object.freeze([
-      ...archetype.layoutPrinciples,
+      ...layoutBase,
       "Replace unnecessary bordered boxes with subtle surface steps, typographic scale, and horizontal hairlines.",
     ]),
     antiPatternsToAvoid: archetype.antiPatternsToAvoid,
@@ -546,12 +607,12 @@ export function planDesignDirections(briefInput) {
     rationale: `Ideal for ${brief.productName} when users spend hours inside the interface and need maximum signal-to-noise ratio with effortless dark and light symmetry.`,
     palette: DIRECTION_PALETTES.crispMonochrome,
     typography: Object.freeze({
-      headingFamily: "'Space Grotesk', 'Inter', system-ui, sans-serif",
-      bodyFamily: "'Inter', system-ui, -apple-system, sans-serif",
-      monoFamily: archetype.typography.monoFamily,
-      baseSizePx: archetype.typography.baseSizePx,
-      scaleRatio: archetype.typography.scaleRatio,
-      measureCh: archetype.typography.measureCh,
+      headingFamily: rtl ? "'IBM Plex Sans Arabic', 'Noto Sans Arabic', 'Cairo', system-ui, sans-serif" : "'Space Grotesk', 'Inter', system-ui, sans-serif",
+      bodyFamily: rtl ? baseTypo.bodyFamily : "'Inter', system-ui, -apple-system, sans-serif",
+      monoFamily: baseTypo.monoFamily,
+      baseSizePx: baseTypo.baseSizePx,
+      scaleRatio: baseTypo.scaleRatio,
+      measureCh: baseTypo.measureCh,
     }),
     density: brief.density === "spacious" ? "balanced" : "compact",
     radius: { sm: "4px", md: "6px", lg: "10px" },
@@ -562,7 +623,7 @@ export function planDesignDirections(briefInput) {
       darkMd: "0 8px 24px rgba(0, 0, 0, 0.6)",
     },
     layoutStrategy: Object.freeze([
-      ...archetype.layoutPrinciples,
+      ...layoutBase,
       "Use strict 4px baseline alignment, crisp 1px borders, and high-contrast monochrome primaries reserved for the single key action per region.",
     ]),
     antiPatternsToAvoid: archetype.antiPatternsToAvoid,

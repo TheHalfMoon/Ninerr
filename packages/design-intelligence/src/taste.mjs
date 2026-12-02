@@ -6,12 +6,31 @@
 
 import { contrastRatio, parseOpaqueColor } from "@ninerr/design-assurance";
 import { designSystemOf } from "@ninerr/document-model";
-import { getDomainArchetype } from "./archetypes.mjs";
+import { getDomainArchetype, isRtlBrief } from "./archetypes.mjs";
 import { lintMotionCss } from "./motion.mjs";
 
 const INTERACTIVE_TAGS = new Set(["button", "a", "input", "select", "textarea"]);
 const HEADING_TAGS = new Set(["h1", "h2", "h3", "h4", "h5", "h6"]);
 const SEVERITY_ORDER = Object.freeze({ error: 0, warning: 1, info: 2 });
+const RTL_SCRIPT_RE = /[\u0590-\u06FF\u0750-\u077F\u08A0-\u08FF]/u;
+const ARABIC_SCRIPT_RE = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/u;
+const MIXED_LATIN_OR_NUM_RE = /(?:https?:\/\/|[A-Za-z]{2,}|[+-]\d|\$\d|\d%)/u;
+const RTL_PHYSICAL_TO_LOGICAL = Object.freeze({
+  "margin-left": "margin-inline-start",
+  "margin-right": "margin-inline-end",
+  marginLeft: "margin-inline-start",
+  marginRight: "margin-inline-end",
+  "padding-left": "padding-inline-start",
+  "padding-right": "padding-inline-end",
+  paddingLeft: "padding-inline-start",
+  paddingRight: "padding-inline-end",
+  "border-left": "border-inline-start",
+  "border-right": "border-inline-end",
+  borderLeft: "border-inline-start",
+  borderRight: "border-inline-end",
+  left: "inset-inline-start",
+  right: "inset-inline-end",
+});
 const SPACING_PROPS = Object.freeze([
   "padding", "padding-top", "padding-bottom", "padding-left", "padding-right",
   "paddingTop", "paddingBottom", "paddingLeft", "paddingRight",
@@ -151,13 +170,13 @@ function isBadgeLike(node, style) {
   return false;
 }
 
-function walkSubtree(document, rootId, visit) {
+function walkSubtree(document, rootId, initialDir, visit) {
   const roots = rootId ? [rootId] : document.rootIds;
   const stack = [];
   const visited = new Set();
   for (let i = roots.length - 1; i >= 0; i -= 1) {
     const id = roots[i];
-    if (Object.hasOwn(document.nodes, id)) stack.push({ id, parentId: null, cardDepth: 0 });
+    if (Object.hasOwn(document.nodes, id)) stack.push({ id, parentId: null, cardDepth: 0, dir: initialDir });
   }
   while (stack.length > 0) {
     const item = stack.pop();
@@ -166,11 +185,13 @@ function walkSubtree(document, rootId, visit) {
     const node = document.nodes[item.id];
     if (!node || node.type === "design-system") continue;
     const style = node.props?.style ?? {};
+    const attrDir = typeof node.props?.attributes?.dir === "string" ? node.props.attributes.dir.trim().toLowerCase() : "";
+    const dir = attrDir === "rtl" || attrDir === "ltr" ? attrDir : item.dir;
     const cardDepth = isCardLike(style) ? item.cardDepth + 1 : item.cardDepth;
-    visit(node, { parentId: item.parentId, cardDepth });
+    visit(node, { parentId: item.parentId, cardDepth, dir });
     const children = Array.isArray(node.children) ? node.children : [];
     for (let i = children.length - 1; i >= 0; i -= 1) {
-      stack.push({ id: children[i], parentId: node.id, cardDepth });
+      stack.push({ id: children[i], parentId: node.id, cardDepth, dir });
     }
   }
 }
@@ -178,13 +199,14 @@ function walkSubtree(document, rootId, visit) {
 /**
  * Evaluate a Ninerr document with brief-aware Taste rules covering hierarchy, typography,
  * color harmony, spacing grid, density alignment, anti-slop patterns, token adoption,
- * interactive target sizing, and motion restraint.
+ * interactive target sizing, RTL/bidi correctness, and motion restraint.
  */
 export function evaluateTaste(document, { brief: briefOverride = null, rootId = null } = {}) {
   const system = designSystemOf(document);
   const brief = briefOverride ?? system?.props?.brief ?? null;
   const archetype = getDomainArchetype(brief?.domain ?? "enterprise-saas");
   const tokenMap = resolveTokenMap(system);
+  const initialDir = isRtlBrief(brief) ? "rtl" : "ltr";
   const findings = [];
 
   const headingSizes = { h1: [], h2: [], h3: [] };
@@ -194,7 +216,7 @@ export function evaluateTaste(document, { brief: briefOverride = null, rootId = 
   const literalAccentColors = new Set();
   const paddings = [];
 
-  walkSubtree(document, rootId, (node, { cardDepth }) => {
+  walkSubtree(document, rootId, initialDir, (node, { cardDepth, dir }) => {
     const props = node.props ?? {};
     const tag = String(props.tag ?? (node.type === "text" ? "p" : "div")).toLowerCase();
     const style = props.style && typeof props.style === "object" ? props.style : {};
@@ -435,6 +457,87 @@ export function evaluateTaste(document, { brief: briefOverride = null, rootId = 
           message: `Mobile interactive <${tag}> dimension (${minDim}px) is smaller than the 44px thumb-target recommendation.`,
           evidence: { tag, width: rawWidth ?? null, height: rawHeight ?? null },
           suggestion: "Size mobile touch controls to at least 44px height for reliable tapping.",
+        });
+      }
+    }
+
+    // RTL, Arabic typography shaping, mixed bidi isolation, and clipping checks
+    if (dir === "rtl") {
+      for (const [physProp, logicalProp] of Object.entries(RTL_PHYSICAL_TO_LOGICAL)) {
+        if (Object.hasOwn(style, physProp)) {
+          findings.push({
+            ruleId: "rtl:physical-css-property",
+            kind: "deterministic-defect",
+            severity: "warning",
+            nodeId: node.id,
+            message: `RTL node uses physical CSS property "${physProp}" instead of logical "${logicalProp}".`,
+            evidence: { property: physProp, value: style[physProp], logicalReplacement: logicalProp },
+            suggestion: `Replace "${physProp}" with CSS logical property "${logicalProp}" so RTL and LTR layouts mirror automatically.`,
+          });
+        }
+      }
+      for (const alignKey of ["text-align", "textAlign"]) {
+        const alignVal = typeof style[alignKey] === "string" ? style[alignKey].trim().toLowerCase() : "";
+        if (alignVal === "left" || alignVal === "right") {
+          const logicalVal = alignVal === "left" ? "start" : "end";
+          findings.push({
+            ruleId: "rtl:physical-css-property",
+            kind: "deterministic-defect",
+            severity: "warning",
+            nodeId: node.id,
+            message: `RTL node uses physical ${alignKey}: "${alignVal}" instead of logical "${logicalVal}".`,
+            evidence: { property: alignKey, value: style[alignKey], logicalReplacement: logicalVal },
+            suggestion: `Replace ${alignKey}: "${alignVal}" with "${logicalVal}".`,
+          });
+        }
+      }
+    }
+
+    if (ARABIC_SCRIPT_RE.test(text)) {
+      const rawLs = resolveCssValue(style["letter-spacing"] ?? style.letterSpacing, tokenMap);
+      if (typeof rawLs === "string") {
+        const lsNorm = rawLs.trim().toLowerCase();
+        if (lsNorm !== "" && lsNorm !== "0" && lsNorm !== "0px" && lsNorm !== "0em" && lsNorm !== "0rem" && lsNorm !== "normal") {
+          findings.push({
+            ruleId: "rtl:arabic-letter-spacing",
+            kind: "deterministic-defect",
+            severity: "error",
+            nodeId: node.id,
+            message: `Non-zero letter-spacing (${rawLs}) breaks cursive Arabic glyph joining.`,
+            evidence: { letterSpacing: rawLs },
+            suggestion: "Set letter-spacing to 0px on Arabic copy and headings.",
+          });
+        }
+      }
+      const whiteSpace = String(style["white-space"] ?? style.whiteSpace ?? "").trim().toLowerCase();
+      const overflow = String(style.overflow ?? "").trim().toLowerCase();
+      const textOverflow = String(style["text-overflow"] ?? style.textOverflow ?? "").trim().toLowerCase();
+      const hPx = parsePx(rawHeight ?? "");
+      if (whiteSpace === "nowrap" && overflow === "hidden" && (textOverflow === "ellipsis" || (hPx !== null && hPx < 28))) {
+        findings.push({
+          ruleId: "rtl:arabic-clipping-risk",
+          kind: "heuristic-observation",
+          severity: "warning",
+          nodeId: node.id,
+          message: "Constrained nowrap ellipsis box risks clipping Arabic ascenders, descenders, and diacritics.",
+          evidence: { whiteSpace, overflow, textOverflow: textOverflow || null, height: rawHeight ?? null },
+          suggestion: "Allow multi-line wrapping or increase block height/line-height (>=1.6) for Arabic copy.",
+        });
+      }
+    }
+
+    if (RTL_SCRIPT_RE.test(text) && MIXED_LATIN_OR_NUM_RE.test(text)) {
+      const attrDirVal = String(props.attributes?.dir ?? "").trim().toLowerCase();
+      const bidiStyle = String(style["unicode-bidi"] ?? style.unicodeBidi ?? "").trim().toLowerCase();
+      if (attrDirVal !== "auto" && bidiStyle !== "isolate" && tag !== "bdi") {
+        findings.push({
+          ruleId: "rtl:mixed-bidi-unisolated",
+          kind: "deterministic-defect",
+          severity: "warning",
+          nodeId: node.id,
+          message: "Mixed Arabic/RTL and Latin/numeric text lacks unicode-bidi: isolate or dir=\"auto\" isolation.",
+          evidence: { textLength: text.length },
+          suggestion: "Add unicode-bidi: isolate (or dir=\"auto\" / <bdi> on embedded tokens) so bidirectional reordering stays clean.",
         });
       }
     }

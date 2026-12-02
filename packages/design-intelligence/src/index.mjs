@@ -2,8 +2,11 @@ export {
   ARCHETYPE_IDS,
   DOMAIN_ARCHETYPES,
   getDomainArchetype,
+  isRtlBrief,
+  isRtlLocale,
   normalizeDesignBrief,
   planDesignDirections,
+  rtlTypographyFor,
 } from "./archetypes.mjs";
 
 export {

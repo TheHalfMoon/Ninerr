@@ -15,13 +15,16 @@ export const BRIEF_DENSITIES = Object.freeze(["compact", "balanced", "spacious"]
 const BRIEF_DENSITY_SET = new Set(BRIEF_DENSITIES);
 export const BRIEF_THEMES = Object.freeze(["light", "dark", "system"]);
 const BRIEF_THEME_SET = new Set(BRIEF_THEMES);
+export const BRIEF_DIRECTIONS = Object.freeze(["ltr", "rtl", "auto"]);
+const BRIEF_DIRECTION_SET = new Set(BRIEF_DIRECTIONS);
 export const MOTION_REDUCED_POLICIES = Object.freeze(["respect", "minimal", "none"]);
 const MOTION_REDUCED_SET = new Set(MOTION_REDUCED_POLICIES);
-const BRIEF_KEYS = new Set(["productName", "domain", "audience", "brandTone", "density", "themePreference", "aestheticDirection", "constraints", "allowExpressiveMotion", "allowEditorialGradients", "notes"]);
+const BRIEF_KEYS = new Set(["productName", "domain", "audience", "brandTone", "density", "themePreference", "aestheticDirection", "constraints", "allowExpressiveMotion", "allowEditorialGradients", "notes", "locale", "direction"]);
 const BREAKPOINT_KEYS = new Set(["id", "name", "minWidth", "maxWidth"]);
 const MOTION_KEYS = new Set(["reducedMotion", "defaultDuration", "defaultEasing", "allowAmbient", "presets"]);
 const MOTION_PRESET_KEYS = new Set(["id", "trigger", "duration", "easing", "properties", "maxFrequency"]);
 const DOMAIN_ID = /^[a-z][a-z0-9-]{0,63}$/u;
+const LOCALE_TAG = /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,3}$/u;
 const CSS_PROP_NAME = /^[a-z-]{1,48}$/u;
 export const PROPERTY_KINDS = Object.freeze(["boolean", "text", "variant", "instance-swap", "slot"]);
 const PROPERTY_KIND_SET = new Set(PROPERTY_KINDS);
@@ -295,6 +298,12 @@ export function briefProblem(brief) {
   }
   if (brief.allowExpressiveMotion !== undefined && typeof brief.allowExpressiveMotion !== "boolean") return "brief.allowExpressiveMotion must be a boolean";
   if (brief.allowEditorialGradients !== undefined && typeof brief.allowEditorialGradients !== "boolean") return "brief.allowEditorialGradients must be a boolean";
+  if (brief.locale !== undefined && (typeof brief.locale !== "string" || brief.locale.length > 35 || !LOCALE_TAG.test(brief.locale))) {
+    return "brief.locale must be a valid BCP 47 locale tag";
+  }
+  if (brief.direction !== undefined && !BRIEF_DIRECTION_SET.has(brief.direction)) {
+    return "brief.direction must be ltr, rtl, or auto";
+  }
   if (brief.notes !== undefined && (typeof brief.notes !== "string" || brief.notes.length > 1_000)) return "brief.notes must be a string up to 1000 characters";
   return null;
 }
