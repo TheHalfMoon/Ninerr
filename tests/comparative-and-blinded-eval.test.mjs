@@ -84,11 +84,19 @@ test("scrubCandidateHtml and blinded evaluation pack conceal origin, enforce >=2
   assert.equal(pack.taskCount, 2);
   assert.ok(pack.manifestPath.endsWith("manifest.json"));
 
-  // Blinded HTML renders actual domain components cleanly without self-identifying prose.
+  // Blinded HTML renders actual domain components cleanly (and handles all 14 tasks incl. redesign) without self-identifying prose.
   const chatTask = COMPARATIVE_TASKS.find((t) => t.id === "ai-chat-workspace");
   const renderedChat = await renderComparativeTaskHtmlArtifacts(chatTask);
   assert.match(renderedChat.arms.armB, /Prompt composer/u);
   assert.equal(/Baseline view without tokenized scale|Design Consistency 99\.1%|WCAG AA Coverage/iu.test(renderedChat.arms.armA + renderedChat.arms.armB + renderedChat.arms.armC), false);
+
+  const redesignTask = COMPARATIVE_TASKS.find((t) => t.id === "complex-existing-redesign");
+  const renderedRedesign = await renderComparativeTaskHtmlArtifacts(redesignTask);
+  assert.match(renderedRedesign.arms.armB, /#0f766e/u);
+  assert.match(renderedRedesign.arms.armB, /bg-teal-700/u);
+
+  const all14Pack = await createBlindedEvaluationPack({ outDir: join(dir, "all14-pack"), includeScreenshots: false });
+  assert.equal(all14Pack.taskCount, 14);
 
   // Empty/whitespace outDir refuses before path resolution.
   await assert.rejects(

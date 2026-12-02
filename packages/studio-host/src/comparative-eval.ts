@@ -542,8 +542,8 @@ export async function renderComparativeTaskHtmlArtifacts(spec: ComparativeTaskSp
       const armATsx = origTsx.replace("onSubmit={onSubmit}", "onSubmit={() => {}}");
       const armCCss = origCss;
       const armCTsx = origTsx.replace("bg-blue-500", "bg-teal-700").replace('className="p-4 bg-white rounded-md"', 'className="p-6 bg-white rounded-md"');
-      const armBCss = origCss.replace("#3b82f6", "#0f766e");
-      const armBTsx = plan.edits.find((e: { file: string }) => e.file.endsWith("TransferForm.tsx")) ? armCTsx : origTsx;
+      const armBCss = plan.patches.find((p) => p.file.endsWith("tokens.css"))?.afterContent ?? origCss;
+      const armBTsx = plan.patches.find((p) => p.file.endsWith("TransferForm.tsx"))?.afterContent ?? origTsx;
       arms = {
         armA: renderRedesignArtifactHtml(spec.title, armACss, armATsx, spec.themePreference === "dark"),
         armB: renderRedesignArtifactHtml(spec.title, armBCss, armBTsx, spec.themePreference === "dark"),
