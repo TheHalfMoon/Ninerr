@@ -45,7 +45,7 @@ Every required check ran and passed on the exact PR #495 commit prior to normal 
 | `Desktop package (win32-x64)` | `windows-latest` | **PASS** | `3m40s` | Frozen Desktop app archive, corresponding-source check, offline smoke & journey |
 | `Desktop package (darwin-arm64)` | `macos-latest` | **PASS** | `3m25s` | Frozen Desktop app archive, corresponding-source check, offline smoke & journey |
 | `delegate-review` (`open-code-review`) | `ubuntu-latest` | **PASS** | `12s` | Deterministic delegation diff & rule resolution |
-| Identity Gate & Census | All runners / local | **PASS** | — | `node scripts/identity-census.mjs --verify --check` -> `0` findings (`912` files on PR #495; `913` files on PR #496) |
+| Identity Gate & Census | All runners / local | **PASS** | — | `node scripts/identity-census.mjs --verify` + `node scripts/identity-census.mjs --check` -> `0` findings (`912` files on PR #495; `913` files on PR #496) |
 | Smoke Test (`npm run smoke`) | Local & Release | **PASS** | — | Document SHA-256 `5a8a64868a84411d5d3620416d205963fa8f47e66749159cfebba6e805bd0785`, Emitted JSX `be063c7d78b0a482dfa9583f71daf0c5bdbb35db7612f0694deee34f5598a4de` |
 
 ---
