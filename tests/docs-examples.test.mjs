@@ -26,16 +26,16 @@ test("README and docs reflect live verified capability counts and existing repos
 
   assert.match(readme, /48 native WCAG-AA components/);
   assert.match(readme, /48 editable, token-bound WCAG-AA native components across 8 categories/);
-  assert.match(readme, /22 official Ninerr (?:Ninerr )?agent skills|22 official Ninerr skills/);
+  assert.match(readme, /22 official Ninerr agent skills|22 official Ninerr skills/);
   assert.match(readme, /10 domain archetypes/);
   assert.match(sdkDoc, /22 official Ninerr agent design skills/);
   assert.match(sdkDoc, /48 WCAG-AA token-bound components across 8 categories/);
   assert.match(engineDoc, /22 official Ninerr skills/);
 
   const citedPaths = [
-    ...readme.matchAll(/`((?:docs|benchmarks)\/[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*)`/g),
+    ...readme.matchAll(/`((?:docs|benchmarks|packages|scripts)\/[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*)`/g),
   ].map((m) => m[1]);
-  assert.ok(citedPaths.length >= 10);
+  assert.ok(citedPaths.length >= 15);
   for (const rel of citedPaths) {
     assert.ok(existsSync(resolve(ROOT, rel)), `README cites missing path: ${rel}`);
   }
@@ -131,4 +131,21 @@ test("every symbol imported in docs/SDK.md exists on ninerr SDK exports", () => 
   ]) {
     assert.ok(Object.hasOwn(sdk, bulletSym), `docs/SDK.md capability missing on sdk: ${bulletSym}`);
   }
+
+  // Verify the runnable offline quickstart example in docs/SDK.md behaves as documented.
+  const plan = sdk.planDesignDirections({
+    domain: "fintech",
+    productName: "Treasury Desk",
+    density: "compact",
+  });
+  const doc = sdk.createDocument({
+    id: "doc-demo",
+    name: "Treasury Desk",
+    nodes: [{ id: "root", type: "frame", props: { tag: "main", style: { padding: "24px" } } }],
+  });
+  const vueSfc = sdk.exportVue(doc, "root");
+  const patterns = sdk.extractPatternsFromSource({ html: "<main><h1>Ledger</h1></main>", css: ":root { --accent: #0f766e; }" });
+  assert.equal(plan.directions.length, 3);
+  assert.equal(vueSfc.componentName, "Layer");
+  assert.equal(patterns.rightsPolicy, "observed-inspiration-only");
 });

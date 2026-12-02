@@ -9,7 +9,7 @@ This record captures the offline `v0.1.0` headless-engine release-candidate qual
 
 ## 1. Release Candidate Identity & Reproducible Packaging
 
-- **Rehearsed source revision:** `84f8b1a191204e30cbef8ce5f5018b45aeb96f40` (PR #493 head, merged into `main` at `19211d5`)
+- **Rehearsed source revision:** `84f8b1a191204e30cbef8ce5f5018b45aeb96f40` (PR #493 head, merged into `main` at `19211d5`; because documentation updates in PR #494 include `README.md` which `scripts/build-engine.mjs` packages, `release-bundle.mjs --verify` is re-run on exact final `main` post-merge)
 - **Declared product version & license:** `ninerr@0.1.0` (`Apache-2.0`)
 - **Capability parity verified across docs and runtime (`tests/docs-examples.test.mjs`):**
   - MCP Surface: `5` lifecycle + `57` catalog = `62` MCP tools
@@ -35,14 +35,14 @@ Result: **Byte-for-byte identical** across repeated runs (`0` timestamp or host-
 | Artifact / Command | Result | Exact Digest / Count |
 | --- | --- | --- |
 | `node scripts/sbom.mjs --check` | **PASS** (`0` violations) | Verified lockfile hashes, overrides, and SPDX allowlist |
-| `node scripts/sbom.mjs` (`sbom.cdx.json`) | **PASS** (`114648` bytes) | `64` components, serial `urn:uuid:e36e67cf-0383-82ff-b984-7669e82a0b22`, SHA-256 `8a864201fd7828614170e303e49cb5fa998c0a6eb06df8cc2e622a8644ae8ad6` |
+| `node scripts/sbom.mjs` (`sbom.cdx.json`) | **PASS** (`55151` bytes UTF-8 LF) | `64` components, serial `urn:uuid:e36e67cf-0383-82ff-b984-7669e82a0b22`, SHA-256 `107785be34b96524f7fc79035778f3bbc7981fac7d85f5eede2e22ef88ea128a` |
 | `node scripts/release-bundle.mjs <bundle> --source-commit <sha>` | **PASS** (`44` files) | `bundle/MANIFEST.json` SHA-256 `1e0839e678f915137a17a23735f814e5f3a3b634feb822662d480ffa934cce07` |
 | `node scripts/release-bundle.mjs --verify <bundle>` | **PASS** (`0` mismatches) | Every file SHA-256, smoke report, notice, and Electron binding verified |
 
 ```text
 # SHA256SUMS excerpt from candidate rehearsal
 fac9cd9ace76826ad259327f23c9eae68b274ee5c61d3517225bef114abbe0e0  ninerr-0.1.0.tgz
-8a864201fd7828614170e303e49cb5fa998c0a6eb06df8cc2e622a8644ae8ad6  sbom.cdx.json
+107785be34b96524f7fc79035778f3bbc7981fac7d85f5eede2e22ef88ea128a  sbom.cdx.json
 1e0839e678f915137a17a23735f814e5f3a3b634feb822662d480ffa934cce07  bundle/MANIFEST.json
 ```
 

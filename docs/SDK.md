@@ -48,7 +48,7 @@ import {
 - `improveDesignInMemory(document, { maxIterations, evaluate })` — bounded, non-regressing in-memory repair loop
 
 ### 4. Multi-Framework Code Export, 10-Stage Workflow & Existing-App Redesign
-- `WORKFLOW_STAGES`, `runDesignWorkflow(options)` — deterministic 10-stage autonomous workflow (`init` -> domain brief -> tokens -> components -> critique -> repair -> optional vision -> multi-framework export)
+- `WORKFLOW_STAGES`, `runDesignWorkflow(options)` — deterministic 10-stage autonomous workflow (`context` -> `brief` -> `directions` -> `tokens` -> `layout-and-components` -> `taste-and-rtl-check` -> `critique` -> `auto-improve` -> `vision-verify` -> `export`)
 - `exportHtml`, `exportJsx`, `exportTailwind`, `exportVue`, `exportSvelte`, `exportAstro`, `importJsx`
 - `analyzeCodebase(workspaceRoot)` — static offline framework, styling, route, token, and functional contract discovery
 - `verifyFunctionalInvariance(beforeSource, afterSource, filePath)` — Whole-File `@babel/parser` Business-Logic & JSX Functional-Contract Invariance Gate
