@@ -29,6 +29,7 @@ The build writes the engine as an ordinary npm package (`dist/engine`) and its t
 ```sh
 ninerr doctor
 ninerr quickstart ./ninerr-quickstart --domain enterprise-saas --format tsx
+ninerr workflow ./ninerr-rtl --domain ai-workspace --locale ar-SA --direction rtl --format html
 ```
 
 `doctor` checks three things:
@@ -36,11 +37,11 @@ ninerr quickstart ./ninerr-quickstart --domain enterprise-saas --format tsx
 - the projects folder (`--projects <folder>`, or `NINERR_PROJECTS`, or "Ninerr Projects" in your home folder), which must be one only you can change;
 - the engine itself, end to end: it creates a project in a scratch folder, designs in it and writes a preview.
 
-Each failed check says what to do. At the end, `doctor` prints the exact command and arguments an MCP client needs on this computer. `ninerr quickstart` creates a domain-seeded design system project, instantiates accessible native components, runs static Taste & system audits, and exports HTML preview + code offline in under 1 second.
+Each failed check says what to do. At the end, `doctor` prints the exact command and arguments an MCP client needs on this computer. `ninerr quickstart` creates a domain-seeded design system project, instantiates accessible native components, runs static Taste & system audits, and exports HTML preview + code offline in under 1 second (`ninerr workflow` runs the complete 10-stage LTR/RTL pipeline with optional `--vision`).
 
 ## 4. Connect your agent
 
-`docs/MCP_CLIENTS.md` has each client's template and the acceptance check to run with each one. You can generate or safely merge client configurations and install Ninerr's official skills directly with `ninerr connect`:
+`docs/MCP_CLIENTS.md` has each client's template and the acceptance check to run with each one. You can generate or safely merge client configurations and install all 22 official Ninerr skills directly with `ninerr connect`:
 
 ```sh
 ninerr connect <codex|claude|opencode|antigravity|cursor|gemini|zain|sdk|all> --install-skills .agents/skills
