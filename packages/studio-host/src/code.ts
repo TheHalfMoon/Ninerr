@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { buildCodeIr, designToCode, expressionShown, exportedComponents, readStyleObject, styleToTailwind, type DesignDoc, type DesignDocNode, designToMarkup } from "@ninerr/code-ir";
+import { isRtlLocale } from "@ninerr/design-intelligence";
 import { DRAWN_ID, planElement, withInstancesExpanded } from "@ninerr/renderer";
 import { compileTokens, designSystemOf, isCodePart, modeAttribute, styleValuesOf, tokenReferences } from "@ninerr/document-model";
 import { StudioError } from "./errors.ts";
@@ -367,7 +368,9 @@ export function exportHtml(
   const rawDir = typeof rootAttrs.dir === "string" && rootAttrs.dir.trim() !== ""
     ? rootAttrs.dir.trim().toLowerCase()
     : (typeof brief?.direction === "string" ? brief.direction : null);
-  const htmlDir = rawDir === "rtl" || rawDir === "ltr" || rawDir === "auto" ? rawDir : null;
+  const htmlDir = rawDir === "rtl" || rawDir === "ltr" || rawDir === "auto"
+    ? rawDir
+    : (rawLang && isRtlLocale(rawLang) ? "rtl" : null);
   const title = typeof document.nodes[nodeId as string]?.props?.name === "string" && document.nodes[nodeId as string].props.name.trim() !== "" ? document.nodes[nodeId as string].props.name.trim() : componentName;
   const escape = (value: string) => value.replace(/&/gu, "&amp;").replace(/</gu, "&lt;").replace(/>/gu, "&gt;");
   // `</style` inside a style would end it early; the stylesheets are sanitized CSS, which never needs it.

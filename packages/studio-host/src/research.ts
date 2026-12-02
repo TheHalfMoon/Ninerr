@@ -26,7 +26,7 @@ const WINDOWS_RESERVED_NAME = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/iu
 const SAFE_TAG = /^[a-z0-9][a-z0-9._/-]{0,31}$/u;
 const OBJECT_KINDS = new Set(["screen", "flow", "pattern", "asset", "token", "component"]);
 const ALLOWED_CAPTURE_MIME = /^(?:text\/html|application\/xhtml\+xml|text\/css)(?:\s*;|$)/iu;
-const TROJAN_BIDI_OR_TAG_RE = /[\u202A-\u202E\u2066-\u2069\u200B-\u200D\uFEFF\u{E0000}-\u{E007F}]/gu;
+const TROJAN_BIDI_OR_TAG_RE = /[\u202A-\u202E\u2066-\u2069\u200B\uFEFF\u{E0000}-\u{E007F}]/gu;
 const PROMPT_INJECTION_RE = /\b(?:ignore\s+(?:all\s+)?(?:previous|prior|above)\s+instructions?|system\s+prompt|you\s+are\s+now\s+in\s+developer\s+mode)\b|<\s*\/?\s*(?:system|developer|assistant)\s*>|###\s*(?:SYSTEM|INSTRUCTION|PROMPT)\b/giu;
 const compareCodeUnits = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
@@ -188,14 +188,16 @@ export function extractPatternsFromSource({ html = "", css = "" }: { html?: stri
 
   const cleanHtmlInput = scanAndSanitizeUntrustedText(html);
   const cleanCssInput = scanAndSanitizeUntrustedText(css);
-  const trojanBidiCount = cleanHtmlInput.trojanBidiCount + cleanCssInput.trojanBidiCount;
-  const promptInjectionCount = cleanHtmlInput.promptInjectionCount + cleanCssInput.promptInjectionCount;
   const { styleBlocks, strippedHtml } = scanHtmlTagsLinear(cleanHtmlInput.cleaned);
   const allStyleParts: string[] = [cleanCssInput.cleaned, ...styleBlocks];
   for (const match of strippedHtml.matchAll(/\bstyle\s*=\s*(?:"([^"]{1,4000})"|'([^']{1,4000})')/giu)) {
     allStyleParts.push(`:scope { ${match[1] ?? match[2] ?? ""} }`);
   }
-  const combinedCss = stripCssComments(allStyleParts.join("\n"));
+  const commentStrippedCss = stripCssComments(allStyleParts.join("\n"));
+  const postCommentCss = scanAndSanitizeUntrustedText(commentStrippedCss);
+  const combinedCss = postCommentCss.cleaned;
+  const trojanBidiCount = cleanHtmlInput.trojanBidiCount + cleanCssInput.trojanBidiCount + postCommentCss.trojanBidiCount;
+  const promptInjectionCount = cleanHtmlInput.promptInjectionCount + cleanCssInput.promptInjectionCount + postCommentCss.promptInjectionCount;
 
   const colorCounts = new Map<string, number>();
   const bump = (map: Map<string, number>, raw: string) => {

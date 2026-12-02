@@ -298,7 +298,8 @@ export const DOMAIN_ARCHETYPES = Object.freeze({
 
 export const ARCHETYPE_IDS = Object.freeze(Object.keys(DOMAIN_ARCHETYPES));
 const RTL_LOCALE_PREFIX_RE = /^(?:ar|he|fa|ur|ps|sd|yi)(?:-|$)/iu;
-const RTL_FONT_FALLBACK = "'IBM Plex Sans Arabic', 'Noto Sans Arabic', 'Cairo', system-ui, sans-serif";
+const RTL_FONT_HEADING = "'Cairo', 'IBM Plex Sans Arabic', 'Noto Sans Arabic', system-ui, sans-serif";
+const RTL_FONT_BODY = "'IBM Plex Sans Arabic', 'Noto Sans Arabic', 'Cairo', system-ui, sans-serif";
 
 export function isRtlLocale(locale) {
   return typeof locale === "string" && RTL_LOCALE_PREFIX_RE.test(locale.trim());
@@ -313,8 +314,8 @@ export function isRtlBrief(brief) {
 
 export function rtlTypographyFor(typography) {
   return Object.freeze({
-    headingFamily: RTL_FONT_FALLBACK,
-    bodyFamily: RTL_FONT_FALLBACK,
+    headingFamily: RTL_FONT_HEADING,
+    bodyFamily: RTL_FONT_BODY,
     monoFamily: typography.monoFamily,
     baseSizePx: Math.max(15, typography.baseSizePx),
     scaleRatio: typography.scaleRatio,

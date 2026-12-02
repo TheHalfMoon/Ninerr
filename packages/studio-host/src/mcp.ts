@@ -1035,7 +1035,7 @@ const TOOLS: Tool[] = [
   {
     name: "search_components",
     title: "Search library components",
-    description: "Find components from Ninerr's 41 native editable components (source: \"ninerr\") or pinned component source records (Meta Astryx) by name or purpose, such as \"date picker\", \"pricing\", or \"command palette\", optionally in one category. Gives each one's id for get_component or instantiate_component.",
+    description: "Find components from Ninerr's 48 native editable components (source: \"ninerr\") or pinned component source records (Meta Astryx) by name or purpose, such as \"date picker\", \"pricing\", or \"command palette\", optionally in one category. Gives each one's id for get_component or instantiate_component.",
     inputSchema: object({ query: { type: "string", maxLength: 200 }, category: { type: "string", maxLength: 100 }, source: { type: "string", enum: ["ninerr", ...RECORD_SOURCES] }, limit: { type: "integer", minimum: 1, maximum: 50 } }),
     run: async (_context, given) => {
       const args = onlyArguments(given, ["query", "category", "source", "limit"]);
@@ -1642,7 +1642,7 @@ const TOOLS: Tool[] = [
   {
     name: "instantiate_component",
     title: "Instantiate native Ninerr component",
-    description: "Instantiate any of Ninerr's 41 native editable, token-bound, WCAG-AA components into the open project in one atomic undoable change, either as editable layers or as a reusable component-definition (and optional live instance inside parentId).",
+    description: "Instantiate any of Ninerr's 48 native editable, token-bound, WCAG-AA components into the open project in one atomic undoable change, either as editable layers or as a reusable component-definition (and optional live instance inside parentId).",
     inputSchema: object({
       componentId: { type: "string", minLength: 1, maxLength: 64 },
       parentId: { type: "string", minLength: 1, maxLength: 128 },

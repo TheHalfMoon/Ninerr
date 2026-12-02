@@ -200,17 +200,31 @@ test("RTL Taste detects physical CSS, Arabic letter-spacing, clipping, and mixed
   assert.equal(rootStyle["text-align"], "start");
   assert.equal(fixedDoc.nodes["arabic-heading"].props.style["letter-spacing"], "0px");
   assert.equal(fixedDoc.nodes["mixed-copy"].props.style["unicode-bidi"], "isolate");
-  assert.equal(fixedDoc.nodes["mixed-copy"].props.attributes.dir, "auto");
+
+  // locale: "ar-SA" without explicit direction still emits dir="rtl" in exportHtml.
+  let implicitRtlDoc = createDocument({
+    id: "doc-implicit-rtl",
+    name: "Implicit RTL",
+    nodes: [
+      { id: "ds-main", type: "design-system", props: newDesignSystemProps() },
+      { id: "frame-root", type: "frame", props: { tag: "main", style: {} }, children: [] },
+    ],
+  });
+  implicitRtlDoc = commit(implicitRtlDoc, setDesignBrief(implicitRtlDoc, { productName: "Arabic App", domain: "fintech", locale: "ar-SA" }), 1);
+  assert.match(exportHtml(implicitRtlDoc, "frame-root").html, /<html lang="ar-SA" dir="rtl">/u);
 });
 
 test("all 48 components instantiate cleanly and 10-stage ninerr workflow exports Arabic RTL workspace via API and CLI", async () => withTempDir(async (dir) => {
   assert.equal(NINERR_COMPONENTS.length, 48);
   assert.equal(WORKFLOW_STAGES.length, 10);
 
-  for (const id of ["chat-thread", "prompt-composer", "tool-call-card", "stepper", "drawer-sheet", "combobox", "rtl-app-shell"]) {
+  for (const id of ["chat-thread", "prompt-composer", "tool-call-card", "stepper", "slide-over-drawer", "combobox", "rtl-app-shell"]) {
     const built = buildComponentOperations(id, { idPrefix: `test-${id}` });
     assert.ok(built.operations.length >= 1, `${id} creates operations`);
   }
+  const comboA = JSON.stringify(buildComponentOperations("combobox", { idPrefix: "cA" }).operations);
+  const comboB = JSON.stringify(buildComponentOperations("combobox", { idPrefix: "cB" }).operations);
+  assert.ok(comboA.includes("ninerr-combo-cA-input") && comboB.includes("ninerr-combo-cB-input"), "idSuffix isolates ARIA IDs");
 
   const wf = await runDesignWorkflow({
     productName: "Al-Mizan AI Studio",
@@ -224,7 +238,35 @@ test("all 48 components instantiate cleanly and 10-stage ninerr workflow exports
   assert.equal(wf.wcagScope.certificationClaim, false);
   assert.match(wf.artifacts.html, /<html lang="ar-SA" dir="rtl">/u);
   assert.match(wf.artifacts.code, /<template>/u);
-  assert.ok(Object.keys(wf.artifacts.dtcgTokens).length > 0);
+  const parsedDtcg = JSON.parse(wf.artifacts.dtcgTokens);
+  assert.equal(typeof parsedDtcg, "object");
+  assert.ok(Object.keys(parsedDtcg).length > 0);
+  const dupFontWarnings = wf.critique.findings.filter(
+    (f) => f.ruleId === "system:duplicate-token-value" && /--font-heading|--font-body/u.test(JSON.stringify(f)),
+  );
+  assert.deepEqual(dupFontWarnings, [], "distinct Arabic font stacks produce zero duplicate font-token warnings");
+
+  // Exercise --vision when local browser is installed (fails zero if absent, must not throw).
+  const visionWf = await runDesignWorkflow({
+    productName: "Vision Checked Studio",
+    domain: "ai-workspace",
+    format: "tsx",
+    vision: true,
+  });
+  const visionStage = visionWf.stages.find((s) => s.stage === "vision-verify");
+  assert.equal(visionStage.ok, true);
+  if (visionStage.detail.executed) {
+    assert.equal(visionStage.detail.cdpBlockedRequests, 0);
+    assert.ok(Array.isArray(visionStage.detail.captures) && visionStage.detail.captures.length === 2);
+  }
+
+  // Pre-existing export leaf collision fails before creating .ninerr / project.json.
+  const collideWf = join(dir, "collide-wf");
+  const { mkdirSync, writeFileSync } = await import("node:fs");
+  mkdirSync(join(collideWf, "exports"), { recursive: true });
+  writeFileSync(join(collideWf, "exports", "preview.html"), "existing");
+  await assert.rejects(() => runDesignWorkflow({ domain: "fintech", outDir: collideWf }), /already exists/u);
+  assert.equal(existsSync(join(collideWf, ".ninerr")), false);
 
   const outDir = join(dir, "rtl-workflow-app");
   let out = "";
@@ -251,6 +293,11 @@ test("all 48 components instantiate cleanly and 10-stage ninerr workflow exports
   assert.ok(existsSync(parsed.persisted.dtcgPath));
   assert.ok(existsSync(parsed.persisted.cssPath));
   assert.match(readFileSync(parsed.persisted.codePath, "utf8"), /React\.JSX\.Element/u);
+  const persistedDtcg = JSON.parse(readFileSync(parsed.persisted.dtcgPath, "utf8"));
+  assert.equal(persistedDtcg["bg-canvas"].$type, "color");
+
+  // Extra positional args fail closed.
+  assert.equal(await runCliCommand("workflow", [outDir, "extra-arg"], { version: "0.1.0", stdout: () => {}, stderr: () => {} }), 2);
 
   const opened = openProject(outDir, { owner: "w2-verifier", at: "2026-12-02T00:00:00.000Z" });
   opened.close();

@@ -1023,27 +1023,30 @@ const RAW_COMPONENTS = [
   def("prompt-composer", "Prompt Composer", "forms", "Accessible multiline AI prompt bar with labelled textarea, model selector, and explicit send button.", {
     variants: ["default"],
     accessibility: { label: "Explicit label[for] bound to textarea", button: "Labeled Send action" },
-    build: ({ placeholder = "Describe the UI change or design brief..." } = {}) => el("section", "Prompt Composer", {
-      attributes: { role: "region", "aria-label": "Prompt composer" },
-      style: CARD_STYLE,
-      children: [
-        el("label", "Composer Label", { text: "Prompt instruction", attributes: { for: "ninerr-prompt-input" }, style: { "font-size": "13px", "font-weight": "600", color: "var(--text-primary, #0f172a)" } }),
-        el("textarea", "Prompt Textarea", { attributes: { id: "ninerr-prompt-input", name: "prompt", rows: "3", placeholder }, style: { ...INPUT_STYLE, height: "auto", "min-height": "84px", padding: "10px 12px", "line-height": "1.5" } }),
-        el("div", "Composer Actions", {
-          style: { display: "flex", "align-items": "center", "justify-content": "space-between", gap: "12px" },
-          children: [
-            el("span", "Hint Copy", { text: "Shift+Enter for new line", style: { "font-size": "12px", color: "var(--text-muted, #475569)" } }),
-            el("div", "Composer Buttons", {
-              style: { display: "flex", "align-items": "center", gap: "8px" },
-              children: [
-                el("button", "Attach Reference Button", { text: "Attach context", attributes: { type: "button", class: "ninerr-interactive" }, style: { ...SECONDARY_BTN_STYLE, "min-height": "44px" }, stylesheet: INTERACTIVE_STYLESHEET }),
-                el("button", "Send Prompt Button", { text: "Run", attributes: { type: "button", class: "ninerr-interactive" }, style: { ...PRIMARY_BTN_STYLE, "min-height": "44px" }, stylesheet: INTERACTIVE_STYLESHEET }),
-              ],
-            }),
-          ],
-        }),
-      ],
-    }),
+    build: ({ placeholder = "Describe the UI change or design brief...", idSuffix = "default" } = {}) => {
+      const inputId = `ninerr-prompt-${idSuffix}`;
+      return el("section", "Prompt Composer", {
+        attributes: { role: "region", "aria-label": "Prompt composer" },
+        style: CARD_STYLE,
+        children: [
+          el("label", "Composer Label", { text: "Prompt instruction", attributes: { for: inputId }, style: { "font-size": "13px", "font-weight": "600", color: "var(--text-primary, #0f172a)" } }),
+          el("textarea", "Prompt Textarea", { attributes: { id: inputId, name: "prompt", rows: "3", placeholder }, style: { ...INPUT_STYLE, height: "auto", "min-height": "84px", padding: "10px 12px", "line-height": "1.5" } }),
+          el("div", "Composer Actions", {
+            style: { display: "flex", "align-items": "center", "justify-content": "space-between", gap: "12px" },
+            children: [
+              el("span", "Hint Copy", { text: "Shift+Enter for new line", style: { "font-size": "12px", color: "var(--text-muted, #475569)" } }),
+              el("div", "Composer Buttons", {
+                style: { display: "flex", "align-items": "center", gap: "8px" },
+                children: [
+                  el("button", "Attach Reference Button", { text: "Attach context", attributes: { type: "button", class: "ninerr-interactive" }, style: { ...SECONDARY_BTN_STYLE, "min-height": "44px" }, stylesheet: INTERACTIVE_STYLESHEET }),
+                  el("button", "Send Prompt Button", { text: "Run", attributes: { type: "button", class: "ninerr-interactive" }, style: { ...PRIMARY_BTN_STYLE, "min-height": "44px" }, stylesheet: INTERACTIVE_STYLESHEET }),
+                ],
+              }),
+            ],
+          }),
+        ],
+      });
+    },
   }),
   def("tool-call-card", "AI Tool Call Card", "interactive", "Transparent agent tool-execution card showing status, command parameters, and explicit human approval actions.", {
     variants: ["default"],
@@ -1056,7 +1059,7 @@ const RAW_COMPONENTS = [
           style: { display: "flex", "align-items": "center", "justify-content": "space-between", gap: "12px" },
           children: [
             el("strong", "Tool Name", { text: toolName, style: { "font-family": "var(--font-mono, ui-monospace, monospace)", "font-size": "14px" } }),
-            el("span", "Tool Status", { text: "Awaiting confirmation", style: { padding: "2px 10px", "border-radius": "999px", "font-size": "12px", "font-weight": "600", "background-color": "#fef3c7", color: "#92400e" } }),
+            el("span", "Tool Status", { text: "Awaiting confirmation", style: { padding: "4px 12px", "border-radius": "999px", "font-size": "12px", "font-weight": "600", "background-color": "#fef3c7", color: "#92400e" } }),
           ],
         }),
         el("pre", "Tool Payload", {
@@ -1091,45 +1094,52 @@ const RAW_COMPONENTS = [
       ],
     }),
   }),
-  def("drawer-sheet", "Slide-Over Drawer Sheet", "advanced", "Accessible modal drawer with labeled heading, scrollable summary, close trigger, and logical start border.", {
+  def("slide-over-drawer", "Slide-Over Drawer", "advanced", "Accessible modal drawer with labeled heading, scrollable summary, close trigger, and logical start border.", {
     variants: ["default"],
     accessibility: { role: "dialog + aria-modal=true + aria-labelledby", closeButton: "Explicit Close button" },
-    build: ({ title = "Inspector Details" } = {}) => el("aside", "Drawer Sheet", {
-      attributes: { role: "dialog", "aria-modal": "true", "aria-labelledby": "ninerr-drawer-title" },
-      style: { ...CARD_STYLE, width: "360px", "border-inline-start": "1px solid var(--border-subtle, #e2e8f0)", "box-shadow": "var(--shadow-md, 0 8px 24px rgba(15, 23, 42, 0.08))" },
-      children: [
-        el("header", "Drawer Header", {
-          style: { display: "flex", "align-items": "center", "justify-content": "space-between", gap: "12px" },
-          children: [
-            el("h2", "Drawer Title", { text: title, attributes: { id: "ninerr-drawer-title" }, style: { margin: "0", "font-size": "18px", "font-weight": "600" } }),
-            el("button", "Drawer Close Button", { text: "Close", attributes: { type: "button", class: "ninerr-interactive" }, style: SECONDARY_BTN_STYLE, stylesheet: INTERACTIVE_STYLESHEET }),
-          ],
-        }),
-        el("p", "Drawer Copy", { text: "Edit layer properties, spacing tokens, and accessibility labels safely with full transaction undo.", style: { margin: "0", "font-size": "14px", "line-height": "1.55", color: "var(--text-muted, #475569)" } }),
-      ],
-    }),
+    build: ({ title = "Inspector Details", idSuffix = "default" } = {}) => {
+      const titleId = `ninerr-drawer-${idSuffix}-title`;
+      return el("aside", "Slide-Over Drawer", {
+        attributes: { role: "dialog", "aria-modal": "true", "aria-labelledby": titleId },
+        style: { ...CARD_STYLE, width: "360px", "border-inline-start": "1px solid var(--border-subtle, #e2e8f0)", "box-shadow": "var(--shadow-md, 0 8px 24px rgba(15, 23, 42, 0.08))" },
+        children: [
+          el("header", "Drawer Header", {
+            style: { display: "flex", "align-items": "center", "justify-content": "space-between", gap: "12px" },
+            children: [
+              el("h2", "Drawer Title", { text: title, attributes: { id: titleId }, style: { margin: "0", "font-size": "18px", "font-weight": "600" } }),
+              el("button", "Drawer Close Button", { text: "Close", attributes: { type: "button", class: "ninerr-interactive" }, style: SECONDARY_BTN_STYLE, stylesheet: INTERACTIVE_STYLESHEET }),
+            ],
+          }),
+          el("p", "Drawer Copy", { text: "Edit layer properties, spacing tokens, and accessibility labels safely with full transaction undo.", style: { margin: "0", "font-size": "14px", "line-height": "1.55", color: "var(--text-muted, #475569)" } }),
+        ],
+      });
+    },
   }),
   def("combobox", "Accessible Combobox", "forms", "Searchable combobox pairing labelled input[role=combobox] with semantic role=listbox options.", {
     variants: ["default"],
     accessibility: { role: "combobox + aria-controls + listbox options", label: "Visible label[for]" },
-    build: ({ label = "Framework target" } = {}) => el("div", "Combobox Field", {
-      style: { ...CARD_STYLE, gap: "8px", width: "320px" },
-      children: [
-        el("label", "Combobox Label", { text: label, attributes: { for: "ninerr-combobox-input" }, style: { "font-size": "13px", "font-weight": "600" } }),
-        el("input", "Combobox Input", {
-          attributes: { id: "ninerr-combobox-input", type: "text", role: "combobox", "aria-expanded": "false", "aria-controls": "ninerr-combobox-list", placeholder: "Select target..." },
-          style: INPUT_STYLE,
-        }),
-        el("ul", "Combobox Listbox", {
-          attributes: { id: "ninerr-combobox-list", role: "listbox", "aria-label": label },
-          style: { margin: "0", padding: "4px", "list-style": "none", border: "1px solid var(--border-subtle, #e2e8f0)", "border-radius": "var(--radius-sm, 6px)" },
-          children: [
-            el("li", "Option 1", { text: "React TSX", attributes: { role: "option", "aria-selected": "true" }, style: { padding: "8px 10px", "font-size": "14px", "background-color": "var(--bg-subtle, #f1f5f9)", "border-radius": "4px" } }),
-            el("li", "Option 2", { text: "Vue 3 SFC", attributes: { role: "option", "aria-selected": "false" }, style: { padding: "8px 10px", "font-size": "14px" } }),
-          ],
-        }),
-      ],
-    }),
+    build: ({ label = "Framework target", idSuffix = "default" } = {}) => {
+      const inputId = `ninerr-combo-${idSuffix}-input`;
+      const listId = `ninerr-combo-${idSuffix}-list`;
+      return el("div", "Combobox Field", {
+        style: { ...CARD_STYLE, gap: "8px", width: "320px" },
+        children: [
+          el("label", "Combobox Label", { text: label, attributes: { for: inputId }, style: { "font-size": "13px", "font-weight": "600" } }),
+          el("input", "Combobox Input", {
+            attributes: { id: inputId, type: "text", role: "combobox", "aria-expanded": "false", "aria-controls": listId, placeholder: "Select target..." },
+            style: INPUT_STYLE,
+          }),
+          el("ul", "Combobox Listbox", {
+            attributes: { id: listId, role: "listbox", "aria-label": label },
+            style: { margin: "0", padding: "4px", "list-style": "none", border: "1px solid var(--border-subtle, #e2e8f0)", "border-radius": "var(--radius-sm, 6px)" },
+            children: [
+              el("li", "Option 1", { text: "React TSX", attributes: { role: "option", "aria-selected": "true" }, style: { padding: "8px 10px", "font-size": "14px", "background-color": "var(--bg-subtle, #f1f5f9)", "border-radius": "4px" } }),
+              el("li", "Option 2", { text: "Vue 3 SFC", attributes: { role: "option", "aria-selected": "false" }, style: { padding: "8px 10px", "font-size": "14px" } }),
+            ],
+          }),
+        ],
+      });
+    },
   }),
   def("rtl-app-shell", "Arabic RTL App Shell", "product-compositions", "Bidi-safe RTL workspace shell using strictly CSS logical properties, zero Arabic letter-spacing, and dir=auto data spans.", {
     variants: ["default"],

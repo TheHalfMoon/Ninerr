@@ -457,14 +457,9 @@ function proposeDeterministicFixes(document, report) {
       const m2 = delStyle(patch, "letterSpacing");
       if (m1 || m2) patch.reasons.push(`reset Arabic letter-spacing to 0px on ${finding.nodeId}`);
     } else if (finding.ruleId === "rtl:mixed-bidi-unisolated") {
-      let mutated = setStyle(patch, "unicode-bidi", "isolate");
-      if (delStyle(patch, "unicodeBidi")) mutated = true;
-      if (!Object.hasOwn(patch.attributes, "dir")) {
-        patch.attributes.dir = "auto";
-        patch.attributesChanged = true;
-        mutated = true;
-      }
-      if (mutated) patch.reasons.push(`isolated mixed bidi text on ${finding.nodeId}`);
+      const m1 = setStyle(patch, "unicode-bidi", "isolate");
+      const m2 = delStyle(patch, "unicodeBidi");
+      if (m1 || m2) patch.reasons.push(`isolated mixed bidi text on ${finding.nodeId}`);
     }
   }
 

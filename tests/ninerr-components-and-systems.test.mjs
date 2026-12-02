@@ -60,6 +60,7 @@ function toNeutralTree(doc, nodeId) {
 test("Ninerr Native Component Library covers all 8 categories with 48 valid, accessible, exportable blueprints", () => {
   assert.equal(NINERR_COMPONENT_CATEGORIES.length, 8);
   assert.equal(NINERR_COMPONENTS.length, 48);
+  assert.equal(new Set(NINERR_COMPONENTS.map((c) => c.id)).size, NINERR_COMPONENTS.length, "all component IDs are unique");
   for (const cat of NINERR_COMPONENT_CATEGORIES) {
     const matches = searchNinerrComponents({ category: cat });
     assert.ok(matches.length >= 4, `category ${cat} has at least 4 components (got ${matches.length})`);

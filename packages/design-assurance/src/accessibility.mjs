@@ -316,7 +316,7 @@ export function auditAccessibility(tree) {
     if (NON_NATIVE_CLICK_TAGS.has(tag)
       && INTERACTIVE_WIDGET_ROLES.has(nodeRole)
       && present(accessibleName(node, context))
-      && rawTab === undefined
+      && (rawTab === undefined || parsedTab === null)
       && (attribute(node, "aria-disabled") ?? "").trim().toLowerCase() !== "true") {
       report("a11y/interactive-role-keyboard", entry, `<${tag} role="${nodeRole}"> has a name but no tabindex or native keyboard semantics`);
     }
@@ -330,8 +330,9 @@ export function auditAccessibility(tree) {
       || INTERACTIVE_WIDGET_ROLES.has(nodeRole)
       || (parsedTab !== null && parsedTab >= 0);
     if (isFocusable) {
-      const outline = entry.declarations.outline;
-      const outlineWidth = entry.declarations["outline-width"];
+      const stripImp = (val) => (typeof val === "string" ? val.replace(/\s*!\s*important\s*$/iu, "").trim() : undefined);
+      const outline = stripImp(entry.declarations.outline);
+      const outlineWidth = stripImp(entry.declarations["outline-width"]);
       const suppressed = outline === "none" || outline === "0" || outlineWidth === "0" || outlineWidth === "0px";
       if (suppressed && entry.declarations["box-shadow"] === undefined && entry.declarations.border === undefined) {
         report("a11y/focus-suppressed", entry, "Interactive element suppresses outline without a replacement focus indicator");

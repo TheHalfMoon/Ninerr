@@ -1,4 +1,4 @@
-// Official Ninerr Agent Skills (19 domain-specific design intelligence skills).
+// Official Ninerr Agent Skills (22 domain-specific design intelligence skills).
 // Every MCP tool referenced in `recommendedTools` is validated by automated tests
 // against Ninerr's live MCP catalog and lifecycle tools so skills never drift or cite
 // non-existent tools.
