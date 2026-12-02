@@ -1917,7 +1917,7 @@ export async function runCliCommand(command: string, args: string[], options: Cl
       }
 
       if (sub === "blind-pack") {
-        if (positionals.length < 2) {
+        if (positionals.length < 2 || positionals[1].trim() === "") {
           err("ninerr benchmark blind-pack: specify <out-dir>\n");
           return 2;
         }

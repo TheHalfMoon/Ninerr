@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { planDesignDirections } from "../packages/design-intelligence/src/index.mjs";
@@ -17,6 +17,7 @@ import {
   sdk,
   runComparativeEvaluation,
 } from "../packages/studio-host/src/index.ts";
+import { renderComparativeTaskHtmlArtifacts } from "../packages/studio-host/src/comparative-eval.ts";
 
 function withTempDir(run) {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "ninerr-cmp-blind-")));
@@ -81,6 +82,19 @@ test("scrubCandidateHtml and blinded evaluation pack conceal origin, enforce >=2
   assert.equal(pack.isHumanJudgment, false);
   assert.equal(pack.humanRubricStatus, "unmeasured-pending-human-evaluation");
   assert.equal(pack.taskCount, 2);
+  assert.ok(pack.manifestPath.endsWith("manifest.json"));
+
+  // Blinded HTML renders actual domain components cleanly without self-identifying prose.
+  const chatTask = COMPARATIVE_TASKS.find((t) => t.id === "ai-chat-workspace");
+  const renderedChat = await renderComparativeTaskHtmlArtifacts(chatTask);
+  assert.match(renderedChat.arms.armB, /Prompt composer/u);
+  assert.equal(/Baseline view without tokenized scale|Design Consistency 99\.1%|WCAG AA Coverage/iu.test(renderedChat.arms.armA + renderedChat.arms.armB + renderedChat.arms.armC), false);
+
+  // Empty/whitespace outDir refuses before path resolution.
+  await assert.rejects(
+    () => createBlindedEvaluationPack({ outDir: "   ", taskIds: ["saas-dashboard"], includeScreenshots: false }),
+    (err) => err?.code === "invalid-outdir",
+  );
 
   // Non-empty outDir refuses overwrite unless replace: true.
   await assert.rejects(
@@ -143,13 +157,48 @@ test("scrubCandidateHtml and blinded evaluation pack conceal origin, enforce >=2
   const scored = JSON.parse(cliOut);
   assert.equal(scored.schema, BLINDED_EVAL_SCHEMA);
   assert.equal(scored.isHumanJudgment, false);
+  assert.equal(scored.packDirName, "pack");
   assert.equal(scored.humanJudgments.aesthetic, null);
   assert.equal(scored.humanJudgments.ux, null);
   assert.equal(scored.agreement.pairwiseRankConcordance, 1);
   assert.ok(scored.armSummary.armB.totalMean35 > scored.armSummary.armC.totalMean35);
   assert.ok(scored.armSummary.armC.totalMean35 > scored.armSummary.armA.totalMean35);
 
-  // Tampering with manifest fails closed via packSha256 mismatch.
+  // Tied candidate scores resolve order-independently as "tie" with zero biased wins.
+  const tiedReview = (reviewerId) => ({
+    reviewerId,
+    modelFamily: "tie-check",
+    isHuman: false,
+    evaluations: manifest.tasks.flatMap((t) =>
+      t.candidates.map((c) => ({ taskId: t.taskId, candidateId: c.candidateId, aesthetic: 10, ux: 8, rationale: "Tied score" })),
+    ),
+  });
+  const tiedScored = scoreBlindedEvaluationPack({
+    packPath: pack.manifestPath,
+    keyPath: pack.keyPath,
+    reviews: [tiedReview("t1"), tiedReview("t2")],
+  });
+  assert.equal(tiedScored.tasks[0].winner, "tie");
+  assert.equal(tiedScored.armSummary.armA.wins, 0);
+  assert.equal(tiedScored.armSummary.armB.wins, 0);
+  assert.equal(tiedScored.armSummary.armC.wins, 0);
+
+  // Replace rejects BEFORE removing public/ if private-unblind-key.json is a non-file directory.
+  const badKeyDir = join(dir, "bad-key-pack");
+  mkdirSync(join(badKeyDir, "public"), { recursive: true });
+  writeFileSync(join(badKeyDir, "public", "keep.txt"), "keep");
+  mkdirSync(join(badKeyDir, "private-unblind-key.json"), { recursive: true });
+  await assert.rejects(
+    () => createBlindedEvaluationPack({ outDir: badKeyDir, taskIds: ["saas-dashboard"], includeScreenshots: false, replace: true }),
+    (err) => err?.code === "invalid-target",
+  );
+  assert.equal(readFileSync(join(badKeyDir, "public", "keep.txt"), "utf8"), "keep");
+
+  // Prototype keys & tampered manifests fail closed.
+  const protoRev = join(dir, "proto.json");
+  writeFileSync(protoRev, '{"reviewerId":"bad","isHuman":false,"__proto__":{"polluted":true},"evaluations":[]}');
+  assert.equal(await runCliCommand("benchmark", ["blind-score", "--pack", pack.manifestPath, "--key", pack.keyPath, "--reviews", `${protoRev},${r2Path}`, "--json"], { version: "0.1.0", stdout: () => {}, stderr: () => {} }), 2);
+
   const tamperedPack = join(dir, "tampered-manifest.json");
   writeFileSync(tamperedPack, `${manifestRaw} `);
   assert.throws(
@@ -157,7 +206,24 @@ test("scrubCandidateHtml and blinded evaluation pack conceal origin, enforce >=2
     (err) => err?.code === "pack-key-mismatch",
   );
 
-  // CLI compare + blind-pack + SDK parity.
+  // CLI compare, blind-pack (plus empty outDir guard), and SDK parity.
+  assert.equal(await runCliCommand("benchmark", ["blind-pack", "   ", "--no-screenshots"], { version: "0.1.0", stdout: () => {}, stderr: () => {} }), 2);
+  let bpOut = "";
+  let bpErr = "";
+  const cliPackDir = join(dir, "cli-pack");
+  assert.equal(
+    await runCliCommand("benchmark", ["blind-pack", cliPackDir, "--task", "saas-dashboard", "--no-screenshots", "--replace", "--json"], {
+      version: "0.1.0",
+      stdout: (s) => { bpOut += s; },
+      stderr: (s) => { bpErr += s; },
+    }),
+    0,
+    bpErr,
+  );
+  const bpJson = JSON.parse(bpOut);
+  assert.ok(bpJson.manifestPath.endsWith("manifest.json"));
+  assert.equal(bpJson.taskCount, 1);
+
   let cmpOut = "";
   assert.equal(await runCliCommand("benchmark", ["compare", "--task", "saas-dashboard", "--json"], { version: "0.1.0", stdout: (s) => { cmpOut += s; }, stderr: () => {} }), 0);
   const cmpJson = JSON.parse(cmpOut);

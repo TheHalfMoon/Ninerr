@@ -3,19 +3,20 @@
 // with an isolated private unblinding key, validates >=2 independent non-human reviewer scores,
 // computes inter-rater agreement, and labels every score explicitly as AI-generated (`isHumanJudgment: false`).
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { basename, join, resolve } from "node:path";
+import { closeSync, constants, fstatSync, openSync, readSync, readdirSync, rmSync } from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
 import { discoverBrowser, renderAndInspect } from "@ninerr/vision";
 import { COMPARATIVE_TASKS, renderComparativeTaskHtmlArtifacts, type ComparativeArmId } from "./comparative-eval.ts";
 import { StudioError } from "./errors.ts";
 import { assertNoSymlinkPath } from "./redesign.ts";
 import { ensureRealDirectory } from "./research.ts";
-import { writeTrustedFile } from "./trusted-file.ts";
-import { checkLeafFileWritable, lstatOrNull, validateSafePathSegments } from "./workflow.ts";
+import { writeTrustedBytes, writeTrustedFile } from "./trusted-file.ts";
+import { lstatOrNull, validateSafePathSegments } from "./workflow.ts";
 
 export const BLINDED_EVAL_SCHEMA = "ninerr.blinded-ai-eval.v1";
 const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 const ARM_ORDER: readonly ComparativeArmId[] = ["armA", "armB", "armC"];
+const MAX_JSON_BYTES = 8 * 1024 * 1024;
 
 export interface BlindedCandidateScoreInput {
   taskId: string;
@@ -66,7 +67,7 @@ export function scrubCandidateHtml(html: string): string {
     .replace(/<title>[\s\S]*?<\/title>/iu, "<title>UI Evaluation Candidate</title>")
     .replaceAll("data-ninerr-", "data-ui-")
     .replaceAll("ninerr-", "ui-")
-    .replace(/ninerr/giu, "candidate-system");
+    .replace(/ninerr/giu, "Workspace");
   if (/\b(?:armA|armB|armC|ninerr|unassisted-agent|static-skill-baseline)\b/iu.test(scrubbed)) {
     throw new StudioError(500, "blinding-leak", "scrubbed candidate HTML still contains an identifying token");
   }
@@ -83,17 +84,64 @@ function assertCleanDirectoryTree(absDir: string): void {
 }
 
 function readBoundedJsonFile(filePath: string, label: string): { raw: string; parsed: unknown } {
-  const st = lstatOrNull(filePath);
-  if (st === null || st.isSymbolicLink() || !st.isFile()) {
-    throw new StudioError(404, "missing-file", `${label} ${JSON.stringify(filePath)} must exist as a regular non-symlink file`);
+  const pre = lstatOrNull(filePath);
+  if (pre === null) {
+    throw new StudioError(404, "missing-file", `${label} ${JSON.stringify(filePath)} does not exist`);
   }
-  if (st.size > 8 * 1024 * 1024) {
-    throw new StudioError(413, "file-too-large", `${label} exceeds 8 MiB`);
+  if (pre.isSymbolicLink() || !pre.isFile()) {
+    throw new StudioError(409, "invalid-file", `${label} ${JSON.stringify(filePath)} must be a regular non-symlink file`);
   }
-  const raw = readFileSync(filePath, "utf8");
+  const flags =
+    constants.O_RDONLY |
+    (typeof constants.O_NOFOLLOW === "number" ? constants.O_NOFOLLOW : 0) |
+    (typeof constants.O_NONBLOCK === "number" ? constants.O_NONBLOCK : 0);
+  let fd: number;
+  try {
+    fd = openSync(filePath, flags);
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException)?.code;
+    if (code === "ENOENT" || code === "ENOTDIR") {
+      throw new StudioError(404, "missing-file", `${label} ${JSON.stringify(filePath)} does not exist`);
+    }
+    throw new StudioError(409, "invalid-file", `${label} ${JSON.stringify(filePath)} could not be opened safely (${code ?? "unknown"})`);
+  }
+  let raw: string;
+  try {
+    const stat = fstatSync(fd);
+    if (!stat.isFile()) {
+      throw new StudioError(409, "invalid-file", `${label} ${JSON.stringify(filePath)} is not a regular file`);
+    }
+    if (stat.size > MAX_JSON_BYTES) {
+      throw new StudioError(413, "file-too-large", `${label} exceeds 8 MiB`);
+    }
+    const buf = Buffer.allocUnsafe(MAX_JSON_BYTES + 1);
+    let total = 0;
+    while (total < buf.length) {
+      const n = readSync(fd, buf, total, buf.length - total, null);
+      if (n === 0) break;
+      total += n;
+      if (total > MAX_JSON_BYTES) {
+        throw new StudioError(413, "file-too-large", `${label} exceeds 8 MiB`);
+      }
+    }
+    raw = buf.subarray(0, total).toString("utf8");
+  } finally {
+    closeSync(fd);
+  }
   const parsed = JSON.parse(raw);
   assertNoForbiddenKeys(parsed, label, 0);
   return { raw, parsed };
+}
+
+function assertLeafFileTarget(filePath: string, replace: boolean, label: string): void {
+  const st = lstatOrNull(filePath);
+  if (st === null) return;
+  if (st.isSymbolicLink() || !st.isFile()) {
+    throw new StudioError(409, "invalid-target", `${label} ${JSON.stringify(filePath)} must be a regular non-symlink file`);
+  }
+  if (!replace) {
+    throw new StudioError(409, "key-exists", `${label} ${JSON.stringify(filePath)} already exists; pass replace: true to overwrite`);
+  }
 }
 
 function assertNoForbiddenKeys(value: unknown, label: string, depth: number): void {
@@ -128,6 +176,9 @@ export async function createBlindedEvaluationPack({
   includeScreenshots?: boolean;
   replace?: boolean;
 }) {
+  if (typeof outDir !== "string" || outDir.trim() === "") {
+    throw new StudioError(400, "invalid-outdir", "outDir must be a non-empty directory path");
+  }
   if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) {
     throw new StudioError(400, "invalid-seed", "seed must be an unsigned 32-bit integer");
   }
@@ -138,6 +189,9 @@ export async function createBlindedEvaluationPack({
   if (existing !== null && readdirSync(absOut).length > 0 && !replace) {
     throw new StudioError(409, "outdir-not-empty", `output directory ${JSON.stringify(outDir)} is not empty; pass replace: true to overwrite`);
   }
+  const preKeyPath = join(absOut, "private-unblind-key.json");
+  assertLeafFileTarget(preKeyPath, replace, "private-unblind-key.json");
+  assertCleanDirectoryTree(join(absOut, "public"));
 
   const uniqueIds = taskIds && taskIds.length > 0 ? [...new Set(taskIds)] : null;
   const selected = uniqueIds !== null
@@ -160,28 +214,15 @@ export async function createBlindedEvaluationPack({
     }
   }
 
-  if (existing !== null && replace) {
-    rmSync(join(absOut, "public"), { recursive: true, force: true, maxRetries: 3 });
-  }
-  const realOut = ensureRealDirectory(absOut, "outDir");
-  const publicDir = join(realOut, "public");
-  const candidatesDir = join(publicDir, "candidates");
-  const screenshotsDir = join(publicDir, "screenshots");
-  mkdirSync(candidatesDir, { recursive: true });
-  mkdirSync(screenshotsDir, { recursive: true });
-
-  const keyPath = join(realOut, "private-unblind-key.json");
-  const keyConflict = checkLeafFileWritable(keyPath, "private-unblind-key.json", replace, "blind-pack");
-  if (keyConflict !== null) {
-    throw new StudioError(409, "key-exists", keyConflict);
-  }
-
+  // Render, scrub, and capture screenshots in memory BEFORE mutating outDir/public on disk.
+  const stagedHtml = new Map<string, string>();
+  const stagedPngs = new Map<string, Buffer>();
   const manifestTasks = [];
   const keyMapping: Record<string, Record<string, ComparativeArmId>> = Object.create(null);
   const rng = mulberry32(seed);
 
   for (const spec of selected) {
-    const renderedArms = renderComparativeTaskHtmlArtifacts(spec);
+    const renderedArms = await renderComparativeTaskHtmlArtifacts(spec);
     const order = shuffledArms(rng);
     const candidates = [];
     const taskKey: Record<string, ComparativeArmId> = Object.create(null);
@@ -192,8 +233,7 @@ export async function createBlindedEvaluationPack({
       taskKey[candidateId] = armId;
       const scrubbed = scrubCandidateHtml(renderedArms.arms[armId]);
       const htmlFile = `${spec.id}-${candidateId}.html`;
-      const htmlPath = join(candidatesDir, htmlFile);
-      writeFileSync(htmlPath, scrubbed, "utf8");
+      stagedHtml.set(htmlFile, scrubbed);
 
       const shotPaths: Record<string, string> = {};
       if (includeScreenshots && browserPath) {
@@ -208,7 +248,7 @@ export async function createBlindedEvaluationPack({
         for (const cap of res.captures) {
           if (!Buffer.isBuffer(cap.pngBuffer) || cap.pngBuffer.length === 0) continue;
           const pngFile = `${spec.id}-${candidateId}-${cap.viewport.id}.png`;
-          writeFileSync(join(screenshotsDir, pngFile), cap.pngBuffer);
+          stagedPngs.set(pngFile, cap.pngBuffer);
           shotPaths[cap.viewport.id] = `screenshots/${pngFile}`;
         }
       }
@@ -232,6 +272,27 @@ export async function createBlindedEvaluationPack({
     });
   }
 
+  const realOut = ensureRealDirectory(absOut, "outDir");
+  const publicTarget = join(realOut, "public");
+  assertCleanDirectoryTree(publicTarget);
+  if (existing !== null && replace) {
+    rmSync(publicTarget, { recursive: true, force: true, maxRetries: 3 });
+  }
+  const publicDir = ensureRealDirectory(publicTarget, "publicDir");
+  const candidatesDir = ensureRealDirectory(join(publicDir, "candidates"), "candidatesDir");
+  const screenshotsDir = ensureRealDirectory(join(publicDir, "screenshots"), "screenshotsDir");
+
+  for (const [htmlFile, scrubbed] of stagedHtml.entries()) {
+    const target = join(candidatesDir, htmlFile);
+    assertLeafFileTarget(target, true, htmlFile);
+    writeTrustedFile(target, scrubbed);
+  }
+  for (const [pngFile, pngBuf] of stagedPngs.entries()) {
+    const target = join(screenshotsDir, pngFile);
+    assertLeafFileTarget(target, true, pngFile);
+    writeTrustedBytes(target, pngBuf);
+  }
+
   const manifest = {
     schema: BLINDED_EVAL_SCHEMA,
     evaluationType: "blinded-multimodal-ai",
@@ -250,9 +311,14 @@ export async function createBlindedEvaluationPack({
   };
 
   const manifestText = `${JSON.stringify(manifest, null, 2)}\n`;
-  const manifestPath = join(publicDir, "blinded-manifest.json");
-  writeFileSync(manifestPath, manifestText, "utf8");
+  const manifestPath = join(publicDir, "manifest.json");
+  assertLeafFileTarget(manifestPath, true, "manifest.json");
+  writeTrustedFile(manifestPath, manifestText);
 
+  // Re-verify outDir & keyPath right before writing after any multi-minute screenshot loop (TOCTOU guard).
+  assertCleanDirectoryTree(realOut);
+  const keyPath = join(realOut, "private-unblind-key.json");
+  assertLeafFileTarget(keyPath, replace, "private-unblind-key.json");
   const keyRecord = {
     schema: BLINDED_EVAL_SCHEMA,
     packSha256: sha256(manifestText),
@@ -310,22 +376,43 @@ export function scoreBlindedEvaluationPack({
 
   const { raw: packRaw, parsed: packParsed } = readBoundedJsonFile(assertNoSymlinkPath(resolve(packPath), "packPath"), "packPath");
   const pack = packParsed as BlindedPackRecord;
-  if (pack?.schema !== BLINDED_EVAL_SCHEMA || !Array.isArray(pack?.tasks)) {
-    throw new StudioError(400, "invalid-pack", `manifest at ${JSON.stringify(packPath)} is not a valid ${BLINDED_EVAL_SCHEMA} pack`);
+  if (pack?.schema !== BLINDED_EVAL_SCHEMA || !Array.isArray(pack?.tasks) || pack.tasks.length === 0) {
+    throw new StudioError(400, "invalid-pack", `manifest at ${JSON.stringify(packPath)} is not a valid non-empty ${BLINDED_EVAL_SCHEMA} pack`);
   }
 
   const { parsed: keyParsed } = readBoundedJsonFile(assertNoSymlinkPath(resolve(keyPath), "keyPath"), "keyPath");
   const key = keyParsed as BlindedKeyRecord;
-  if (key?.schema !== BLINDED_EVAL_SCHEMA || typeof key?.packSha256 !== "string" || !key?.mapping) {
+  if (
+    key?.schema !== BLINDED_EVAL_SCHEMA ||
+    typeof key?.packSha256 !== "string" ||
+    key?.mapping === null ||
+    typeof key?.mapping !== "object" ||
+    Array.isArray(key.mapping)
+  ) {
     throw new StudioError(400, "invalid-key", "unblinding key is malformed");
   }
   if (key.packSha256 !== sha256(packRaw)) {
     throw new StudioError(409, "pack-key-mismatch", "blinded manifest digest does not match unblinding key");
   }
 
+  const seenTaskIds = new Set<string>();
   const expectedPairs = new Set<string>();
   for (const t of pack.tasks) {
-    for (const c of t.candidates ?? []) expectedPairs.add(`${t.taskId}::${c.candidateId}`);
+    if (!t || typeof t.taskId !== "string" || t.taskId === "" || seenTaskIds.has(t.taskId)) {
+      throw new StudioError(400, "invalid-pack", "pack contains empty or duplicate taskId");
+    }
+    seenTaskIds.add(t.taskId);
+    if (!Array.isArray(t.candidates) || t.candidates.length === 0) {
+      throw new StudioError(400, "invalid-pack", `task ${t.taskId} has no candidates`);
+    }
+    const seenCands = new Set<string>();
+    for (const c of t.candidates) {
+      if (!c || typeof c.candidateId !== "string" || c.candidateId === "" || seenCands.has(c.candidateId)) {
+        throw new StudioError(400, "invalid-pack", `task ${t.taskId} has empty or duplicate candidateId`);
+      }
+      seenCands.add(c.candidateId);
+      expectedPairs.add(`${t.taskId}::${c.candidateId}`);
+    }
   }
 
   const seenReviewers = new Set<string>();
@@ -437,15 +524,21 @@ export function scoreBlindedEvaluationPack({
 
   const taskResults = [];
   for (const t of pack.tasks) {
-    const taskMap = key.mapping[t.taskId];
+    const taskMap = Object.hasOwn(key.mapping, t.taskId) ? key.mapping[t.taskId] : undefined;
+    if (taskMap === null || typeof taskMap !== "object" || Array.isArray(taskMap)) {
+      throw new StudioError(400, "corrupt-key-mapping", `missing task mapping for ${t.taskId}`);
+    }
     const perArm: Record<ComparativeArmId, { aestheticMean: number; uxMean: number; total35Mean: number; candidateId: string; reviewerScores: Array<{ reviewerId: string; modelFamily: string; isHuman: false; aesthetic: number; ux: number; total35: number; rationale: string }> }> = Object.create(null);
-    let bestArm: ComparativeArmId | null = null;
+    let topArms: ComparativeArmId[] = [];
     let bestMean = -1;
 
     for (const c of t.candidates ?? []) {
-      const armId = taskMap?.[c.candidateId] as ComparativeArmId | undefined;
+      const armId = Object.hasOwn(taskMap, c.candidateId) ? (taskMap[c.candidateId] as ComparativeArmId) : undefined;
       if (!armId || !ARM_ORDER.includes(armId)) {
         throw new StudioError(400, "corrupt-key-mapping", `missing arm mapping for ${t.taskId} ${c.candidateId}`);
+      }
+      if (Object.hasOwn(perArm, armId)) {
+        throw new StudioError(400, "corrupt-key-mapping", `duplicate arm ${armId} mapped in task ${t.taskId}`);
       }
       const pairKey = `${t.taskId}::${c.candidateId}`;
       const reviewerScores = indexedReviews.map((r) => {
@@ -470,15 +563,18 @@ export function scoreBlindedEvaluationPack({
       armAccum[armId].totalSum += total35Mean;
       if (total35Mean > bestMean) {
         bestMean = total35Mean;
-        bestArm = armId;
+        topArms = [armId];
+      } else if (total35Mean === bestMean) {
+        topArms.push(armId);
       }
     }
-    if (bestArm !== null) armAccum[bestArm].wins += 1;
+    const winner = topArms.length === 1 ? topArms[0] : "tie";
+    if (topArms.length === 1) armAccum[topArms[0]].wins += 1;
     taskResults.push({
       taskId: t.taskId,
       category: t.category,
       title: t.title,
-      winner: bestArm,
+      winner,
       arms: perArm,
     });
   }
@@ -501,6 +597,9 @@ export function scoreBlindedEvaluationPack({
     }),
   );
 
+  const packParent = dirname(resolve(packPath));
+  const packDirName = basename(packParent) === "public" ? basename(dirname(packParent)) : basename(packParent);
+
   return {
     schema: BLINDED_EVAL_SCHEMA,
     evaluationType: "blinded-multimodal-ai" as const,
@@ -521,6 +620,6 @@ export function scoreBlindedEvaluationPack({
     },
     armSummary,
     tasks: taskResults,
-    packDirName: basename(resolve(packPath, "..")),
+    packDirName,
   };
 }

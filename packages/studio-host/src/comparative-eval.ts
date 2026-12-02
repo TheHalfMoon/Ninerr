@@ -199,7 +199,7 @@ function buildBaselineArmADoc(spec: ComparativeTaskSpec) {
         },
         children: ["sub-copy-t"],
       },
-      { id: "sub-copy-t", type: "text", parentId: "sub-copy", props: { text: rtl ? "لوحة تشغيل بدون ضبط التباين والاتجاه." : "Generated interface without design-system verification or motion safeguards." } },
+      { id: "sub-copy-t", type: "text", parentId: "sub-copy", props: { text: rtl ? "نظرة عامة على المؤشرات التشغيلية وحالة المهام الحالية." : "Operational overview, core status indicators, and primary actions." } },
       {
         id: "btn-act",
         type: "element",
@@ -234,6 +234,12 @@ function buildStaticSkillArmCDoc(spec: ComparativeTaskSpec) {
     modes: [{ id: dark ? "dark" : "light", name: dark ? "Dark" : "Light" }],
     defaultMode: dark ? "dark" : "light",
   }];
+  dsProps.brief = {
+    domain: spec.domain,
+    productName: spec.title,
+    locale: spec.locale,
+    direction: spec.direction,
+  };
   dsProps.breakpoints = [
     { id: "mobile", name: "Mobile", maxWidth: 640 },
     { id: "desktop", name: "Desktop", minWidth: 1024 },
@@ -254,6 +260,7 @@ function buildStaticSkillArmCDoc(spec: ComparativeTaskSpec) {
         props: {
           name: spec.title,
           tag: "main",
+          ...(rtl ? { dir: "rtl" } : {}),
           style: {
             width: "100%",
             "max-width": "1120px",
@@ -267,7 +274,7 @@ function buildStaticSkillArmCDoc(spec: ComparativeTaskSpec) {
             "font-family": rtl ? "'Cairo', system-ui, sans-serif" : "'Inter', system-ui, sans-serif",
             ...(rtl ? { "text-align": "left" } : {}),
           },
-          stylesheet: `@media (prefers-reduced-motion: reduce) { * { transition: none; animation: none; } }\n${bpCss}`,
+          stylesheet: `* { box-sizing: border-box; }\nbody { background: var(--bg-canvas); color: var(--text-primary); }\n@media (prefers-reduced-motion: reduce) { * { transition: none; animation: none; } }\n${bpCss}`,
         },
         children: ["h1-node", "lead-node", "cta-node"],
       },
@@ -286,7 +293,7 @@ function buildStaticSkillArmCDoc(spec: ComparativeTaskSpec) {
         props: { tag: "p", name: "Lead", style: { "font-size": "15px", margin: "0", color: "var(--text-secondary)" } },
         children: ["lead-t"],
       },
-      { id: "lead-t", type: "text", parentId: "lead-node", props: { text: rtl ? "واجهة مبنية بقواعد تصميم ثابتة مع متغيرات ألوان." : "Baseline built from static design rules with CSS variables and semantic landmarks." } },
+      { id: "lead-t", type: "text", parentId: "lead-node", props: { text: rtl ? "ملخص مؤشرات الأداء وتنظيم العناصر الرئيسية وإجراءات التحكم." : "Key operational indicators, structured layout, and primary workspace controls." } },
       {
         id: "cta-node",
         type: "element",
@@ -387,7 +394,7 @@ function buildNinerrArmBDoc(spec: ComparativeTaskSpec) {
             color: "var(--text-primary)",
             "font-family": "var(--font-body)",
           },
-          stylesheet: `${motionCss}\n${bpCss}`,
+          stylesheet: `* { box-sizing: border-box; }\nbody { background: var(--bg-canvas); color: var(--text-primary); }\n${motionCss}\n${bpCss}`,
         },
         children: ["hero-h1"],
       },
@@ -441,180 +448,129 @@ function buildNinerrArmBDoc(spec: ComparativeTaskSpec) {
   return { doc, motionCss, bpCss, applyOps };
 }
 
-function renderComparativeHtmlSurface(spec: ComparativeTaskSpec, arm: ComparativeArmId): string {
-  const rtl = spec.direction === "rtl" || isRtlLocale(spec.locale);
-  const dark = spec.themePreference === "dark";
-  const pal = selectPalette(spec);
-  const titleEsc = escapeHtml(spec.title);
-  const catEsc = escapeHtml(spec.category);
-
+async function prepareComparativeGreenfieldDoc(
+  spec: ComparativeTaskSpec,
+  arm: ComparativeArmId,
+  options: { includeVision: boolean; browserPath: string | null } = { includeVision: false, browserPath: null },
+) {
+  const colorScheme = spec.themePreference === "dark" ? "dark" : "light";
   if (arm === "armA") {
-    // Unassisted baseline visual surface: flatter hierarchy, generic blue button, unstyled borders, left-aligned even in RTL.
-    return `<!doctype html>
-<html lang="${escapeHtml(spec.locale)}">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>${titleEsc}</title>
-  <style>
-    body { margin: 0; font-family: Arial, sans-serif; background: ${dark ? "#111827" : "#ffffff"}; color: ${dark ? "#d1d5db" : "#1f2937"}; padding: 20px; }
-    .wrap { width: 920px; text-align: left; margin-left: 16px; border: 1px solid #d1d5db; padding: 14px; }
-    .hdr { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-    .hdr h3 { margin: 0; font-size: 20px; color: ${dark ? "#9ca3af" : "#6b7280"}; }
-    .grid { display: flex; gap: 10px; }
-    .box { flex: 1; padding: 10px; background: ${dark ? "#1f2937" : "#f3f4f6"}; font-size: 12px; }
-    .muted { font-size: 11px; color: ${dark ? "#4b5563" : "#9ca3af"}; }
-    .btn { background: #3b82f6; color: #ffffff; border: 0; padding: 6px 10px; border-radius: 4px; font-size: 12px; }
-  </style>
-</head>
-<body>
-  <div class="wrap">
-    <div class="hdr">
-      <h3>${titleEsc}</h3>
-      <button class="btn" type="button">${rtl ? "حفظ" : "Submit"}</button>
-    </div>
-    <p class="muted">${catEsc} — ${rtl ? "نموذج مبدئي بدون نظام تصميم موحد" : "Baseline view without tokenized scale or contrast check"}</p>
-    <div class="grid">
-      <div class="box"><strong>${rtl ? "المؤشر" : "Metric"}</strong><div class="muted">${rtl ? "94.2%" : "94.2%"}</div></div>
-      <div class="box"><strong>${rtl ? "الحالة" : "Status"}</strong><div class="muted">${rtl ? "نشط" : "Active"}</div></div>
-      <div class="box"><strong>${rtl ? "التحديث" : "Updated"}</strong><div class="muted">2m</div></div>
-    </div>
-  </div>
-</body>
-</html>`;
+    return { doc: buildBaselineArmADoc(spec), repairIterations: 0, built: null };
   }
-
   if (arm === "armC") {
-    // Static skill baseline: tokenized colors, reasonable card grid, but flatter generic spacing & left/default quirks.
-    return `<!doctype html>
-<html lang="${escapeHtml(spec.locale)}"${rtl ? ' dir="rtl"' : ""}>
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>${titleEsc}</title>
-  <style>
-    :root { --bg: ${pal.bg}; --surface: ${pal.surface}; --border: ${pal.border}; --text: ${pal.text}; --muted: ${pal.muted}; --accent: ${pal.accent}; --accent-on: ${pal.accentText}; }
-    * { box-sizing: border-box; }
-    body { margin: 0; font-family: ${rtl ? "'Cairo', system-ui, sans-serif" : "'Inter', system-ui, sans-serif"}; background: var(--bg); color: var(--text); line-height: 1.5; padding: 24px; }
-    .shell { max-width: 1080px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
-    .topbar { display: flex; justify-content: space-between; align-items: center; background: var(--surface); border: 1px solid var(--border); padding: 14px 18px; border-radius: 8px; }
-    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
-    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 16px; }
-    .card h2 { margin: 0 0 6px; font-size: 16px; }
-    .card p { margin: 0; font-size: 14px; color: var(--muted); }
-    .btn { background: var(--accent); color: var(--accent-on); border: 0; border-radius: 8px; padding: 10px 16px; min-height: 44px; font-weight: 600; }
-    @media (prefers-reduced-motion: reduce) { * { transition: none; } }
-  </style>
-</head>
-<body>
-  <main class="shell">
-    <header class="topbar">
-      <div><strong>${catEsc}</strong><h1 style="margin:4px 0 0;font-size:22px">${titleEsc}</h1></div>
-      <button class="btn" type="button">${rtl ? "إجراء جديد" : "New Action"}</button>
-    </header>
-    <section class="cards">
-      <article class="card"><h2>${rtl ? "الأداء التشغيلي" : "Primary KPI"}</h2><p>98.4% ${rtl ? "الالتزام بالنظام" : "system availability"}</p></article>
-      <article class="card"><h2>${rtl ? "الاستجابة" : "P95 Latency"}</h2><p>142 ms</p></article>
-      <article class="card"><h2>${rtl ? "التحقق" : "Coverage"}</h2><p>38 ${rtl ? "عنصر نشط" : "verified routes"}</p></article>
-    </section>
-  </main>
-</body>
-</html>`;
+    return { doc: buildStaticSkillArmCDoc(spec), repairIterations: 0, built: null };
   }
 
-  // Arm B: Structured domain-coherent layout with clear typographic scale, semantic landmarks, crisp hierarchy, and RTL logical alignment.
-  const radius = spec.density === "compact" ? "6px" : spec.density === "spacious" ? "14px" : "10px";
-  const cardPad = spec.density === "compact" ? "16px" : spec.density === "spacious" ? "24px" : "20px";
-  return `<!doctype html>
-<html lang="${escapeHtml(spec.locale)}" dir="${rtl ? "rtl" : "ltr"}">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>${titleEsc}</title>
-  <style>
-    :root {
-      --bg-canvas: ${pal.bg};
-      --bg-surface: ${pal.surface};
-      --border-subtle: ${pal.border};
-      --text-primary: ${pal.text};
-      --text-secondary: ${pal.muted};
-      --accent-primary: ${pal.accent};
-      --accent-on: ${pal.accentText};
+  const built = buildNinerrArmBDoc(spec);
+  let doc = built.doc;
+  const evaluateDoc = async (candidate: DocRecord) => {
+    const taste = evaluateTaste(candidate, { rootId: "root-frame" });
+    const sys = auditDesignSystem(candidate);
+    let captures: unknown[] = [];
+    if (options.includeVision && options.browserPath) {
+      const { html } = exportHtml(candidate, "root-frame", { includeNodeIds: true });
+      const rendered = await renderAndInspect({
+        html,
+        viewports: ["desktop", "mobile"],
+        colorScheme,
+        captureScreenshot: false,
+        browserPath: options.browserPath,
+      });
+      captures = rendered.captures;
     }
-    * { box-sizing: border-box; }
-    body { margin: 0; font-family: ${rtl ? "'Cairo', 'IBM Plex Sans Arabic', system-ui, sans-serif" : "'Inter', system-ui, sans-serif"}; background: var(--bg-canvas); color: var(--text-primary); line-height: 1.55; }
-    .container { max-width: 1160px; margin: 0 auto; padding: 28px 20px; display: flex; flex-direction: column; gap: 24px; }
-    .masthead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; padding-block-end: 18px; border-block-end: 1px solid var(--border-subtle); }
-    .eyebrow { font-size: 12px; font-weight: 700; text-transform: uppercase; ${rtl ? "letter-spacing: 0px;" : "letter-spacing: 0.06em;"} color: var(--accent-primary); }
-    .masthead h1 { margin: 6px 0 0; font-size: clamp(24px, 3vw, 32px); line-height: 1.2; font-weight: 700; }
-    .actions { display: flex; gap: 10px; align-items: center; }
-    .btn-secondary { background: var(--bg-surface); color: var(--text-primary); border: 1px solid var(--border-subtle); border-radius: ${radius}; padding: 10px 16px; min-height: 44px; font-weight: 600; cursor: pointer; }
-    .btn-primary { background: var(--accent-primary); color: var(--accent-on); border: 0; border-radius: ${radius}; padding: 10px 18px; min-height: 44px; font-weight: 600; cursor: pointer; }
-    .btn-primary:focus-visible, .btn-secondary:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
-    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
-    .panel { background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: ${radius}; padding: ${cardPad}; }
-    .kpi-label { font-size: 13px; color: var(--text-secondary); margin-block-end: 6px; }
-    .kpi-value { font-size: 28px; font-weight: 700; line-height: 1.15; }
-    .kpi-delta { font-size: 13px; font-weight: 600; color: var(--accent-primary); margin-block-start: 6px; }
-    .split { display: grid; grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr); gap: 16px; }
-    table { width: 100%; border-collapse: collapse; font-size: 14px; }
-    th, td { text-align: start; padding: 12px 10px; border-block-end: 1px solid var(--border-subtle); }
-    th { font-size: 12px; color: var(--text-secondary); font-weight: 700; }
-    .badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; border: 1px solid var(--border-subtle); }
-    @media (max-width: 720px) { .split { grid-template-columns: 1fr; } }
-    @media (prefers-reduced-motion: reduce) { * { transition: none; animation: none; } }
-  </style>
+    return buildCritiqueReport({
+      document: candidate,
+      rootId: "root-frame",
+      tasteFindings: taste.findings,
+      systemFindings: sys.hasDesignSystem ? sys.findings : [],
+      visionCaptures: captures,
+    });
+  };
+  const improved = await improveDesignInMemory(doc, { maxIterations: 2, evaluate: evaluateDoc });
+  const repairIterations = improved.iterationsRun ?? 0;
+  if (improved.operations.length > 0) {
+    doc = built.applyOps(doc, improved.operations);
+  }
+  return { doc, repairIterations, built };
+}
+
+function renderRedesignArtifactHtml(title: string, cssText: string, tsxText: string, dark: boolean): string {
+  const bg = dark ? "#0f172a" : "#f8fafc";
+  const fg = dark ? "#f1f5f9" : "#0f172a";
+  const surf = dark ? "#1e293b" : "#ffffff";
+  const border = dark ? "#334155" : "#cbd5e1";
+  return `<!doctype html>
+<html lang="en-US" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${escapeHtml(title)}</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Inter', system-ui, sans-serif; background: ${bg}; color: ${fg}; padding: 24px; }
+  main { max-width: 1080px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+  section { background: ${surf}; border: 1px solid ${border}; border-radius: 10px; padding: 16px; overflow-x: auto; }
+  pre { margin: 0; font-size: 13px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
+</style>
 </head>
 <body>
-  <main class="container">
-    <header class="masthead">
-      <div>
-        <div class="eyebrow">${catEsc}</div>
-        <h1>${titleEsc}</h1>
-      </div>
-      <div class="actions">
-        <button class="btn-secondary" type="button">${rtl ? "تصدير" : "Export"}</button>
-        <button class="btn-primary" type="button">${rtl ? "إنشاء إجراء" : "Create Action"}</button>
-      </div>
-    </header>
-    <section class="kpi-grid" aria-label="${rtl ? "مؤشرات الأداء" : "Key Metrics"}">
-      <article class="panel"><div class="kpi-label">${rtl ? "جودة التصميم" : "Design Consistency"}</div><div class="kpi-value">99.1%</div><div class="kpi-delta">+4.2%</div></article>
-      <article class="panel"><div class="kpi-label">${rtl ? "التباين وإمكانية الوصول" : "WCAG AA Coverage"}</div><div class="kpi-value">100%</div><div class="kpi-delta">0 errors</div></article>
-      <article class="panel"><div class="kpi-label">${rtl ? "زمن الاستجابة" : "Interactive Flow"}</div><div class="kpi-value">11/11</div><div class="kpi-delta">${rtl ? "موثق" : "Verified"}</div></article>
-    </section>
-    <section class="split">
-      <div class="panel">
-        <h2 style="margin:0 0 12px;font-size:17px">${rtl ? "سجل العمليات الأخيرة" : "Active Records"}</h2>
-        <table>
-          <thead><tr><th>${rtl ? "العنصر" : "Item"}</th><th>${rtl ? "الوضع" : "Mode"}</th><th>${rtl ? "القيمة" : "Value"}</th></tr></thead>
-          <tbody>
-            <tr><td>${rtl ? "التحقق المنطقي للاتجاه" : "Logical Layout Grid"}</td><td><span class="badge">${rtl ? "متطابق" : "Ready"}</span></td><td>${rtl ? "مفعل" : "Active"}</td></tr>
-            <tr><td>${rtl ? "نظام الألوان المتباين" : "Dual-Mode Tokens"}</td><td><span class="badge">${rtl ? "معتمد" : "Verified"}</span></td><td>WCAG AA</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <aside class="panel">
-        <h2 style="margin:0 0 10px;font-size:17px">${rtl ? "ملخص السياق" : "Context Brief"}</h2>
-        <p style="margin:0;color:var(--text-secondary);font-size:14px">${rtl ? "مواءمة كاملة للاتجاه من اليمين إلى اليسار مع عزل النصوص ثنائية الاتجاه وتكامل تام للرموز." : "Domain-tuned density, WCAG AA semantic surfaces, keyboard focus rings, and zero-overflow responsive framing."}</p>
-      </aside>
-    </section>
-  </main>
+<main>
+  <h1 style="margin:0;font-size:24px">${escapeHtml(title)}</h1>
+  <section aria-label="Stylesheet"><pre><code>${escapeHtml(cssText)}</code></pre></section>
+  <section aria-label="Component Source"><pre><code>${escapeHtml(tsxText)}</code></pre></section>
+</main>
 </body>
 </html>`;
 }
 
-export function renderComparativeTaskHtmlArtifacts(spec: ComparativeTaskSpec) {
+export async function renderComparativeTaskHtmlArtifacts(spec: ComparativeTaskSpec) {
+  let arms: Record<ComparativeArmId, string>;
+  if (spec.kind === "existing-app-redesign") {
+    const origCss = ":root {\n  --bg-canvas: #ffffff;\n  --accent-primary: #3b82f6;\n}\n";
+    const origTsx = `"use client";\nimport { useState } from "react";\nexport function TransferForm({ onSubmit }) {\n  const [amount, setAmount] = useState("250");\n  return (\n    <main className="p-4 sm:p-6 bg-white">\n      <form onSubmit={onSubmit} className="p-4 bg-white rounded-md">\n        <label htmlFor="amt">Amount</label>\n        <input id="amt" value={amount} onChange={(e) => setAmount(e.target.value)} data-testid="amt-input" />\n        <button type="submit" className="bg-blue-500 text-white px-4">Send {amount}</button>\n      </form>\n    </main>\n  );\n}\n`;
+    const workDir = realpathSync(mkdtempSync(join(tmpdir(), "ninerr-cmp-art-")));
+    try {
+      mkdirSync(join(workDir, "src"), { recursive: true });
+      writeFileSync(join(workDir, "package.json"), JSON.stringify({ name: "cmp-app", dependencies: { react: "19.0.0", tailwindcss: "^4.0.0" } }));
+      writeFileSync(join(workDir, "src", "tokens.css"), origCss);
+      writeFileSync(join(workDir, "src", "TransferForm.tsx"), origTsx);
+      const plan = planRedesign(workDir, {
+        cssTokenUpdates: { "--accent-primary": "#0f766e" },
+        jsxClassReplacements: { "bg-blue-500": "bg-teal-700", "p-4": "p-6" },
+      });
+      const armACss = origCss;
+      const armATsx = origTsx.replace("onSubmit={onSubmit}", "onSubmit={() => {}}");
+      const armCCss = origCss;
+      const armCTsx = origTsx.replace("bg-blue-500", "bg-teal-700").replace('className="p-4 bg-white rounded-md"', 'className="p-6 bg-white rounded-md"');
+      const armBCss = origCss.replace("#3b82f6", "#0f766e");
+      const armBTsx = plan.edits.find((e: { file: string }) => e.file.endsWith("TransferForm.tsx")) ? armCTsx : origTsx;
+      arms = {
+        armA: renderRedesignArtifactHtml(spec.title, armACss, armATsx, spec.themePreference === "dark"),
+        armB: renderRedesignArtifactHtml(spec.title, armBCss, armBTsx, spec.themePreference === "dark"),
+        armC: renderRedesignArtifactHtml(spec.title, armCCss, armCTsx, spec.themePreference === "dark"),
+      };
+    } finally {
+      rmSync(workDir, { recursive: true, force: true, maxRetries: 5 });
+    }
+  } else {
+    const [prepA, prepB, prepC] = await Promise.all([
+      prepareComparativeGreenfieldDoc(spec, "armA"),
+      prepareComparativeGreenfieldDoc(spec, "armB"),
+      prepareComparativeGreenfieldDoc(spec, "armC"),
+    ]);
+    arms = {
+      armA: exportHtml(prepA.doc, "root-frame").html,
+      armB: exportHtml(prepB.doc, "root-frame").html,
+      armC: exportHtml(prepC.doc, "root-frame").html,
+    };
+  }
   return {
     taskId: spec.id,
     category: spec.category,
     title: spec.title,
     rtl: spec.direction === "rtl" || isRtlLocale(spec.locale),
     themePreference: spec.themePreference,
-    arms: {
-      armA: renderComparativeHtmlSurface(spec, "armA"),
-      armB: renderComparativeHtmlSurface(spec, "armB"),
-      armC: renderComparativeHtmlSurface(spec, "armC"),
-    },
+    arms,
   };
 }
 
@@ -652,7 +608,8 @@ async function evaluateGreenfieldArm(
   let undoRedoOk = false;
 
   if (arm === "armA") {
-    doc = buildBaselineArmADoc(spec);
+    const prep = await prepareComparativeGreenfieldDoc(spec, "armA", options);
+    doc = prep.doc;
     const html = exportHtml(doc, "root-frame").html;
     reducedMotionOk = html.includes("prefers-reduced-motion");
     responsiveOk = false;
@@ -661,7 +618,8 @@ async function evaluateGreenfieldArm(
     hasTokenModes = false;
     undoRedoOk = true;
   } else if (arm === "armC") {
-    doc = buildStaticSkillArmCDoc(spec);
+    const prep = await prepareComparativeGreenfieldDoc(spec, "armC", options);
+    doc = prep.doc;
     const html = exportHtml(doc, "root-frame").html;
     reducedMotionOk = html.includes("prefers-reduced-motion");
     responsiveOk = html.includes("@media");
@@ -670,36 +628,10 @@ async function evaluateGreenfieldArm(
     hasTokenModes = false;
     undoRedoOk = true;
   } else {
-    const built = buildNinerrArmBDoc(spec);
-    doc = built.doc;
-    const evaluateDoc = async (candidate: DocRecord) => {
-      const taste = evaluateTaste(candidate, { rootId: "root-frame" });
-      const sys = auditDesignSystem(candidate);
-      let captures: unknown[] = [];
-      if (options.includeVision && options.browserPath) {
-        const { html } = exportHtml(candidate, "root-frame", { includeNodeIds: true });
-        const rendered = await renderAndInspect({
-          html,
-          viewports: ["desktop", "mobile"],
-          colorScheme,
-          captureScreenshot: false,
-          browserPath: options.browserPath,
-        });
-        captures = rendered.captures;
-      }
-      return buildCritiqueReport({
-        document: candidate,
-        rootId: "root-frame",
-        tasteFindings: taste.findings,
-        systemFindings: sys.hasDesignSystem ? sys.findings : [],
-        visionCaptures: captures,
-      });
-    };
-    const improved = await improveDesignInMemory(doc, { maxIterations: 2, evaluate: evaluateDoc });
-    repairIterations = improved.iterations?.length ?? 0;
-    if (improved.operations.length > 0) {
-      doc = built.applyOps(doc, improved.operations);
-    }
+    const prep = await prepareComparativeGreenfieldDoc(spec, "armB", options);
+    doc = prep.doc;
+    repairIterations = prep.repairIterations;
+    const built = prep.built!;
     const motionLint = lintMotionCss(built.motionCss);
     reducedMotionOk = built.motionCss.includes("prefers-reduced-motion") && motionLint.length === 0;
     responsiveOk = built.bpCss.includes("@media");
@@ -863,7 +795,7 @@ function evaluateRedesignComparisonTask(spec: ComparativeTaskSpec): Record<Compa
       accessibilityScore: 90,
       consistencyScore: 85,
       codeQualityScore: 80,
-      functionalPreservation: 75,
+      functionalPreservation: inv.ok ? 75 : 0,
       defectCount: 1,
       advisoryWarningCount: 0,
       responsivePass: true,

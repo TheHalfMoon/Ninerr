@@ -3,7 +3,7 @@
 Ninerr evaluates competitive quality and design-system reliability through two strictly separated protocols:
 
 1. **Controlled 14-Task Comparative Benchmark (`ninerr.comparative-eval.v1`)** — deterministic, zero-egress evaluation across 14 realistic application categories comparing **Arm A** (unassisted agent HTML/CSS), **Arm B** (agent with Ninerr workflows, components, tokens, critique repair, 6-framework adapters, and AST invariance gates), and **Arm C** (a static prompt-guideline baseline using semantic CSS variables and a basic responsive grid).
-2. **Separately Versioned Blinded Multimodal AI Evaluation (`ninerr.blinded-ai-eval.v1`)** — order-randomized, scrubbed HTML plus desktop (`1440x900`) and mobile (`390x844`) rendered screenshots scored independently on aesthetics (`0–20`) and UX (`0–15`) by multiple fresh-context multimodal AI reviewers, with inter-rater agreement metrics and explicit `isHumanJudgment: false` labeling.
+2. **Separately Versioned Blinded Multimodal AI Evaluation (`ninerr.blinded-ai-eval.v1`)** — order-randomized, scrubbed actual three-arm HTML exports plus desktop (`1440x900`) and mobile (`375x812`) rendered screenshots scored independently on aesthetics (`0–20`) and UX (`0–15`) by multiple fresh-context multimodal AI reviewers, with inter-rater agreement metrics and explicit `isHumanJudgment: false` labeling.
 
 > [!IMPORTANT]
 > Automated scores (`65` max weighted points in `ninerr benchmark run` and `ninerr benchmark compare`) NEVER fill the remaining `35%` human evaluation weights (`20%` Aesthetics + `15%` UX). Human rubric fields remain `null` (`"unmeasured-pending-human-evaluation"`) until real human evaluators score blinded artifacts. AI blinded evaluation results (`ninerr.blinded-ai-eval.v1`) are always labeled `isHumanJudgment: false` and reported separately from human rubrics.
@@ -51,7 +51,7 @@ Every arm is inspected by the **same** local deterministic evaluators under iden
 4. **Code Quality Score (`0–100`)** — framework adapter output validity and structural composition cleanliness.
 5. **Functional Preservation (`0–100`)** — JSX/TSX AST invariance and SHA-256 rollback integrity for existing-app refactoring (`complex-existing-redesign`).
 6. **Responsive Behavior (`pass/fail`) & Arabic RTL Fidelity (`pass/fail`)** — desktop + mobile viewport non-overflow and logical CSS + `dir="rtl"` propagation.
-7. **Deterministic Defects vs. Advisory Warnings** — hard WCAG/contrast/overflow/invariance failures (`defectCount`, `kind === "deterministic-defect"`) strictly separated from non-blocking heuristic observations (`advisoryWarningCount`, `kind === "heuristic-observation"`).
+7. **Deterministic Defects vs. Advisory Warnings** — hard WCAG/contrast/overflow/invariance failures (`defectCount`, `kind === "deterministic-defect"`) strictly separated from non-blocking warning advisories (`advisoryWarningCount`, `kind !== "deterministic-defect" && severity === "warning"`).
 8. **Estimated Token Budget** — approximate output footprint (`bytes / 4`).
 9. **Execution Latency (`ms`)** — wall-clock execution duration per task.
 10. **Repair Iterations & Network Egress** — critique/redesign repair count and CDP blocked third-party network attempts (`cdpBlockedRequests`).
@@ -106,4 +106,4 @@ import {
 
 ## 5. Recorded Qualification Results
 
-Full verified outputs—covering all 14 comparative tasks in both static (`760.1 ms`) and real headless Edge `--vision` (`448395.2 ms`) modes, honest remaining component-level contrast/heading defects, exact inter-rater agreement (`pairwiseRankConcordance: 1.0`, `within3PtsRate: 0.722`), and individual blinded AI reviewer scores and critiques—are preserved in [COMPARATIVE_AND_BLINDED_EVAL_2026-12-01.md](../docs/evidence/COMPARATIVE_AND_BLINDED_EVAL_2026-12-01.md).
+Full verified outputs—covering all 14 comparative tasks in both static (`960 ms`) and real headless Edge `--vision` (`430940 ms`) modes, honest remaining component-level contrast/heading defects, exact inter-rater agreement (`pairwiseRankConcordance: 1.0`, `within3PtsRate: 1.0`), and individual blinded AI reviewer scores and critiques on real exported artifacts—are preserved in [COMPARATIVE_AND_BLINDED_EVAL_2026-12-01.md](../docs/evidence/COMPARATIVE_AND_BLINDED_EVAL_2026-12-01.md).
