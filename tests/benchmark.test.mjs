@@ -114,11 +114,15 @@ test("runBenchmarkSuite executes all 14 categories offline, wires real findings/
     }
   }
 
-  // Real consumer-mobile archetype findings genuinely fire on mobile-app-shell and affect accessibility score.
+  // Real consumer-mobile touch-target warnings fire at baseline and are auto-repaired cleanly to >=44px.
   const mobile = report.categories.find((c) => c.id === "mobile-app-shell");
   assert.ok(mobile);
-  assert.ok(mobile.details.a11yWarnings >= 1, `expected mobile touch-target warning, got ${JSON.stringify(mobile.details)}`);
-  assert.ok(mobile.automated.dimensions.accessibility < 100);
+  assert.ok(
+    mobile.details.baselineDefectScore > mobile.details.finalDefectScore,
+    `expected mobile touch-target findings to fire and be auto-repaired, got ${JSON.stringify(mobile.details)}`,
+  );
+  assert.equal(mobile.details.a11yErrors, 0);
+  assert.equal(mobile.automated.dimensions.accessibility, 100);
 
   // Deduplicates duplicate category requests & reports visionUsed=false when selected category doesn't invoke Vision.
   const dedup = await runBenchmarkSuite({ categories: ["existing-app-redesign", "existing-app-redesign"], includeVision: true });

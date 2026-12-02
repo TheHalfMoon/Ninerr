@@ -375,7 +375,17 @@ export function exportHtml(
   const escape = (value: string) => value.replace(/&/gu, "&amp;").replace(/</gu, "&lt;").replace(/>/gu, "&gt;");
   // `</style` inside a style would end it early; the stylesheets are sanitized CSS, which never needs it.
   // The canvas's own defaults, below everything the page says (as on the canvas: a layer first).
-  const base = "@layer ninerr-canvas {\nbody { margin: 0; font-family: system-ui, sans-serif; }\n}";
+  const baseReset = [
+    "@layer ninerr-base {",
+    "*, *::before, *::after { box-sizing: border-box; }",
+    ":where(a, button, input, select, textarea, summary, [tabindex]):focus-visible { outline: 2px solid var(--accent-primary, #0f766e); outline-offset: 2px; }",
+    "img, svg, video { max-width: 100%; height: auto; }",
+    ".ninerr-interactive { transition: opacity var(--duration-fast, 150ms) var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)), transform var(--duration-fast, 150ms) var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)), background-color var(--duration-fast, 150ms) var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)); }",
+    ".ninerr-interactive:active { transform: scale(0.98); }",
+    "@media (prefers-reduced-motion: reduce) { .ninerr-interactive { transition-duration: 0.01ms !important; transform: none !important; } }",
+    "}",
+  ].join("\n");
+  const base = `${baseReset}\n@layer ninerr-canvas {\nbody { margin: 0; font-family: system-ui, sans-serif; }\n}`;
   const css = [base, tokens, stylesheet === null ? null : `@scope ([data-ninerr-page]) {\n${stylesheet}\n}`].filter((part) => part !== null).join("\n").replace(/<\/style/giu, "<\\/style");
   const html = `<!doctype html>\n<html lang="${htmlLang}"${htmlDir ? ` dir="${htmlDir}"` : ""}>\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<meta http-equiv="Content-Security-Policy" content="${HTML_EXPORT_CSP}">\n<title>${escape(title)}</title>\n${css === "" ? "" : `<style>\n${css}\n</style>\n`}</head>\n<body>\n${stylesheet !== null && !owner ? `<div data-ninerr-page>${markup}</div>` : markup}\n</body>\n</html>\n`;
   return { componentName, html, layers, codeParts };
