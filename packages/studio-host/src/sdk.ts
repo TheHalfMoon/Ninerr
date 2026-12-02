@@ -100,6 +100,19 @@ export {
 } from "./benchmark.ts";
 
 export {
+  COMPARATIVE_ARMS,
+  COMPARATIVE_SCHEMA,
+  COMPARATIVE_TASKS,
+  runComparativeEvaluation,
+} from "./comparative-eval.ts";
+
+export {
+  BLINDED_EVAL_SCHEMA,
+  createBlindedEvaluationPack,
+  scoreBlindedEvaluationPack,
+} from "./blinded-eval.ts";
+
+export {
   WORKFLOW_STAGES,
   runDesignWorkflow,
   type WorkflowOptions,

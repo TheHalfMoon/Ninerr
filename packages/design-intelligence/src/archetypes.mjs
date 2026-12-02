@@ -607,7 +607,7 @@ export function planDesignDirections(briefInput) {
     rationale: `Ideal for ${brief.productName} when users spend hours inside the interface and need maximum signal-to-noise ratio with effortless dark and light symmetry.`,
     palette: DIRECTION_PALETTES.crispMonochrome,
     typography: Object.freeze({
-      headingFamily: rtl ? "'IBM Plex Sans Arabic', 'Noto Sans Arabic', 'Cairo', system-ui, sans-serif" : "'Space Grotesk', 'Inter', system-ui, sans-serif",
+      headingFamily: rtl ? "'Readex Pro', 'Cairo', 'Noto Kufi Arabic', system-ui, sans-serif" : "'Space Grotesk', 'Inter', system-ui, sans-serif",
       bodyFamily: rtl ? baseTypo.bodyFamily : "'Inter', system-ui, -apple-system, sans-serif",
       monoFamily: baseTypo.monoFamily,
       baseSizePx: baseTypo.baseSizePx,
