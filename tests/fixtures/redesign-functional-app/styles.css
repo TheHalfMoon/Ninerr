@@ -1,0 +1,40 @@
+:root {
+  --bg-surface: #f8fafc;
+  --text-primary: #0f172a;
+  --accent-primary: #2563eb;
+  --border-subtle: #cbd5e1;
+  --radius-card: 6px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, sans-serif;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+
+.app-shell {
+  max-width: 960px;
+  margin: 24px auto;
+  padding: 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  background: var(--bg-surface);
+}
+
+.btn-primary {
+  background: var(--accent-primary);
+  color: #ffffff;
+  border: 0;
+  padding: 8px 14px;
+  border-radius: var(--radius-card);
+  cursor: pointer;
+}
+
+.compact-mode {
+  font-size: 13px;
+}
