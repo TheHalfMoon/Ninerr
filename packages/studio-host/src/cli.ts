@@ -38,6 +38,8 @@ import {
   renderAndInspect,
 } from "@ninerr/vision";
 import { BENCHMARK_CATEGORIES, BENCHMARK_RUBRIC, runBenchmarkSuite } from "./benchmark.ts";
+import { COMPARATIVE_ARMS, COMPARATIVE_TASKS, runComparativeEvaluation } from "./comparative-eval.ts";
+import { createBlindedEvaluationPack, scoreBlindedEvaluationPack, type BlindedReviewerSubmission } from "./blinded-eval.ts";
 import { auditDesignSystem, planRegistryItemUpdate } from "./design-system-ops.ts";
 import { resolveProjectsFolder } from "./projects-folder.ts";
 import { analyzeCodebase, applyRedesignPlan, assertNoSymlinkPath, assertWorkspaceRoot, planRedesign, rollbackRedesign } from "./redesign.ts";
@@ -63,7 +65,7 @@ export interface CliRunOptions {
 }
 
 export const EXTENDED_CLI_COMMANDS = Object.freeze(["design", "motion", "components", "tokens", "preview", "critique", "audit", "improve", "redesign", "init", "quickstart", "workflow", "connect", "export", "research", "benchmark"]);
-const BOOLEAN_FLAGS = new Set(["json", "help", "allow-ambient", "vision", "dry-run", "reduced-motion", "force", "allow-network", "replace"]);
+const BOOLEAN_FLAGS = new Set(["json", "help", "allow-ambient", "vision", "dry-run", "reduced-motion", "force", "allow-network", "replace", "no-screenshots"]);
 const MAX_CLI_FILE_BYTES = 2 * 1024 * 1024;
 const FORBIDDEN_OBJECT_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 const MAX_JSON_GUARD_DEPTH = 64;
@@ -1796,12 +1798,51 @@ export async function runCliCommand(command: string, args: string[], options: Cl
       const sub = positionals[0] ?? "run";
       if (sub === "help" || flags.help === true) {
         out([
-          "Ninerr Benchmark CLI (14 categories, 9-dimension weighted rubric, zero egress):",
+          "Ninerr Benchmark CLI (14 categories, comparative arms & blinded AI eval, zero egress):",
           "  ninerr benchmark list [--json]",
           "  ninerr benchmark run [--category <id1,id2>] [--vision] [--out <file.json>] [--replace] [--json]",
+          "  ninerr benchmark compare [--task <id1,id2>] [--vision] [--out <file.json>] [--replace] [--json]",
+          "  ninerr benchmark blind-pack <out-dir> [--task <id1,id2>] [--seed <n>] [--no-screenshots] [--replace] [--json]",
+          "  ninerr benchmark blind-score --pack <manifest.json> --key <key.json> --reviews <r1.json,r2.json> [--out <file.json>] [--replace] [--json]",
         ].join("\n") + "\n");
         return 0;
       }
+
+      const prepareOutFile = () => {
+        const outOpt = requireFlagValue("out");
+        if (outOpt === undefined) return { outOpt: undefined, targetOut: null };
+        const targetOut = validateOutputFileTarget(outOpt, "--out");
+        const preConflict = checkLeafFileWritable(targetOut, outOpt, flags.replace === true, "ninerr benchmark");
+        if (preConflict !== null) {
+          err(preConflict);
+          return null;
+        }
+        return { outOpt, targetOut };
+      };
+
+      const writeOutFile = (prepared: { outOpt: string | undefined; targetOut: string | null }, payload: unknown): string | null => {
+        if (prepared.targetOut === null || prepared.outOpt === undefined) return null;
+        const realParent = ensureRealDirectory(dirname(prepared.targetOut), "--out parent directory");
+        const finalTarget = join(realParent, basename(prepared.targetOut));
+        const postConflict = checkLeafFileWritable(finalTarget, prepared.outOpt, flags.replace === true, "ninerr benchmark");
+        if (postConflict !== null) {
+          err(postConflict);
+          return "__CONFLICT__";
+        }
+        writeTrustedFile(finalTarget, `${JSON.stringify(payload, null, 2)}\n`);
+        return finalTarget;
+      };
+
+      const parseCsvIds = (flagName: string, label = "id"): string[] | undefined | null => {
+        const raw = requireFlagValue(flagName);
+        if (raw === undefined) return undefined;
+        const list = raw.split(",").map((s) => s.trim()).filter(Boolean);
+        if (list.length === 0) {
+          err(`ninerr benchmark: --${flagName} must list at least one ${label}\n`);
+          return null;
+        }
+        return list;
+      };
 
       if (sub === "list") {
         if (positionals.length > 1) {
@@ -1809,7 +1850,7 @@ export async function runCliCommand(command: string, args: string[], options: Cl
           return 2;
         }
         if (asJson) {
-          out(`${JSON.stringify({ categories: BENCHMARK_CATEGORIES, rubric: BENCHMARK_RUBRIC }, null, 2)}\n`);
+          out(`${JSON.stringify({ categories: BENCHMARK_CATEGORIES, rubric: BENCHMARK_RUBRIC, comparativeTasks: COMPARATIVE_TASKS, comparativeArms: COMPARATIVE_ARMS }, null, 2)}\n`);
         } else {
           out(`Categories (${BENCHMARK_CATEGORIES.length}):\n`);
           for (const c of BENCHMARK_CATEGORIES) out(`  ${c.id.padEnd(24)} ${c.title} [${c.domain}]\n`);
@@ -1824,49 +1865,127 @@ export async function runCliCommand(command: string, args: string[], options: Cl
           err(`ninerr benchmark run: unexpected positional argument ${JSON.stringify(positionals[1])} (use --category <id>)\n`);
           return 2;
         }
-        const catOpt = requireFlagValue("category");
-        let categories: string[] | undefined;
-        if (catOpt !== undefined) {
-          categories = catOpt.split(",").map((s) => s.trim()).filter(Boolean);
-          if (categories.length === 0) {
-            err("ninerr benchmark: --category must list at least one category id\n");
-            return 2;
-          }
-        }
-        const outOpt = requireFlagValue("out");
-        let targetOut: string | null = null;
-        if (outOpt !== undefined) {
-          targetOut = validateOutputFileTarget(outOpt, "--out");
-          const preConflict = checkLeafFileWritable(targetOut, outOpt, flags.replace === true, "ninerr benchmark");
-          if (preConflict !== null) {
-            err(preConflict);
-            return 2;
-          }
-        }
+        const categories = parseCsvIds("category", "category id");
+        if (categories === null) return 2;
+        const prepared = prepareOutFile();
+        if (prepared === null) return 2;
         const report = await runBenchmarkSuite({ categories, includeVision: flags.vision === true });
-        if (targetOut !== null && outOpt !== undefined) {
-          const realParent = ensureRealDirectory(dirname(targetOut), "--out parent directory");
-          targetOut = join(realParent, basename(targetOut));
-          // Re-verify leaf symlink/file/overwrite guard right before writing to close TOCTOU window.
-          const postConflict = checkLeafFileWritable(targetOut, outOpt, flags.replace === true, "ninerr benchmark");
-          if (postConflict !== null) {
-            err(postConflict);
-            return 2;
-          }
-          writeTrustedFile(targetOut, `${JSON.stringify(report, null, 2)}\n`);
-        }
+        const finalOut = writeOutFile(prepared, report);
+        if (finalOut === "__CONFLICT__") return 2;
         if (report.visionNote && !asJson) {
           err(`ninerr benchmark: ${report.visionNote}\n`);
         }
         if (asJson) {
-          out(`${JSON.stringify({ ...report, ...(targetOut ? { reportPath: targetOut } : {}) }, null, 2)}\n`);
+          out(`${JSON.stringify({ ...report, ...(finalOut ? { reportPath: finalOut } : {}) }, null, 2)}\n`);
         } else {
           out(`Ninerr Benchmark (${report.categoryCount} categories, ${report.totalDurationMs}ms, networkAttempts=${report.networkAttempts}, vision=${report.visionUsed})\n`);
           out(`Automated Mean: ${report.summary.automatedMeanPoints}/${report.summary.automatedMaxPoints} pts (${report.summary.automatedMeanPercent}%) | Human Rubric: ${report.summary.humanRubricStatus} (${report.summary.humanMaxPoints} pts)\n\n`);
           for (const c of report.categories) {
             out(`  ${c.id.padEnd(24)} ${String(c.automated.percent).padStart(5)}% (${c.automated.points}/${c.automated.maxPoints} pts)  ${c.durationMs}ms\n`);
           }
-          if (targetOut) out(`\nReport written to ${targetOut}\n`);
+          if (finalOut) out(`\nReport written to ${finalOut}\n`);
+        }
+        return 0;
+      }
+
+      if (sub === "compare") {
+        if (positionals.length > 1) {
+          err(`ninerr benchmark compare: unexpected positional argument ${JSON.stringify(positionals[1])} (use --task <id1,id2>)\n`);
+          return 2;
+        }
+        const taskIds = parseCsvIds("task");
+        if (taskIds === null) return 2;
+        const prepared = prepareOutFile();
+        if (prepared === null) return 2;
+        const report = await runComparativeEvaluation({ taskIds, includeVision: flags.vision === true });
+        const finalOut = writeOutFile(prepared, report);
+        if (finalOut === "__CONFLICT__") return 2;
+        if (report.visionNote && !asJson) {
+          err(`ninerr benchmark compare: ${report.visionNote}\n`);
+        }
+        if (asJson) {
+          out(`${JSON.stringify({ ...report, ...(finalOut ? { reportPath: finalOut } : {}) }, null, 2)}\n`);
+        } else {
+          out(`Ninerr Comparative Evaluation (${report.taskCount} tasks, ${report.totalDurationMs}ms, vision=${report.visionUsed})\n`);
+          for (const key of ["armA", "armB", "armC"] as const) {
+            const s = report.summary[key];
+            out(`  ${s.label.padEnd(32)} ${s.meanAutomatedPoints}/65 (${s.meanAutomatedPercent}%) | a11y=${s.meanAccessibilityScore} | defects=${s.totalDefects} | human=pending\n`);
+          }
+          if (finalOut) out(`\nReport written to ${finalOut}\n`);
+        }
+        return 0;
+      }
+
+      if (sub === "blind-pack") {
+        if (positionals.length < 2) {
+          err("ninerr benchmark blind-pack: specify <out-dir>\n");
+          return 2;
+        }
+        if (positionals.length > 2) {
+          err(`ninerr benchmark blind-pack: unexpected positional argument ${JSON.stringify(positionals[2])}\n`);
+          return 2;
+        }
+        const taskIds = parseCsvIds("task");
+        if (taskIds === null) return 2;
+        let seed = 20261202;
+        const seedOpt = requireFlagValue("seed");
+        if (seedOpt !== undefined) {
+          if (!/^\d+$/u.test(seedOpt)) {
+            err("ninerr benchmark blind-pack: --seed must be an unsigned integer\n");
+            return 2;
+          }
+          seed = Number(seedOpt);
+        }
+        const result = await createBlindedEvaluationPack({
+          outDir: positionals[1],
+          taskIds,
+          seed,
+          includeScreenshots: flags["no-screenshots"] !== true,
+          replace: flags.replace === true,
+        });
+        if (asJson) {
+          out(`${JSON.stringify(result, null, 2)}\n`);
+        } else {
+          out(`Blinded AI Eval Pack (${result.taskCount} tasks, screenshots=${result.screenshotsIncluded}, isHumanJudgment=false)\n`);
+          out(`Public pack: ${result.publicDir}\nPrivate key: ${result.keyPath}\n`);
+        }
+        return 0;
+      }
+
+      if (sub === "blind-score") {
+        if (positionals.length > 1) {
+          err(`ninerr benchmark blind-score: unexpected positional argument ${JSON.stringify(positionals[1])}\n`);
+          return 2;
+        }
+        const rawPack = requireFlagValue("pack");
+        const rawKey = requireFlagValue("key");
+        const reviewPaths = parseCsvIds("reviews");
+        if (!rawPack || !rawKey || !reviewPaths || reviewPaths.length < 2) {
+          err("ninerr benchmark blind-score: requires --pack <manifest.json>, --key <key.json>, and --reviews <r1.json,r2.json> (>= 2 files)\n");
+          return 2;
+        }
+        const prepared = prepareOutFile();
+        if (prepared === null) return 2;
+        const safePack = validateOutputFileTarget(rawPack, "--pack");
+        const safeKey = validateOutputFileTarget(rawKey, "--key");
+        const reviews: BlindedReviewerSubmission[] = [];
+        for (const rawRevPath of reviewPaths) {
+          const safeRev = validateOutputFileTarget(rawRevPath, "--reviews");
+          const parsed = assertSafeJsonObject(JSON.parse(readBoundedTextFile(safeRev, "ninerr benchmark blind-score")), "reviewer JSON");
+          reviews.push(parsed as unknown as BlindedReviewerSubmission);
+        }
+        const report = scoreBlindedEvaluationPack({ packPath: safePack, keyPath: safeKey, reviews });
+        const finalOut = writeOutFile(prepared, report);
+        if (finalOut === "__CONFLICT__") return 2;
+        if (asJson) {
+          out(`${JSON.stringify({ ...report, ...(finalOut ? { reportPath: finalOut } : {}) }, null, 2)}\n`);
+        } else {
+          out(`Blinded AI Eval Result (isHumanJudgment=false, reviewers=${report.reviewerCount}, rankConcordance=${report.agreement.pairwiseRankConcordance})\n`);
+          for (const armKey of ["armA", "armB", "armC"] as const) {
+            const a = report.armSummary[armKey];
+            out(`  ${armKey}: aesthetic=${a.aestheticMean20}/20 ux=${a.uxMean15}/15 total=${a.totalMean35}/35 wins=${a.wins}\n`);
+          }
+          if (finalOut) out(`\nReport written to ${finalOut}\n`);
         }
         return 0;
       }

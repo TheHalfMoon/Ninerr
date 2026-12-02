@@ -17,6 +17,8 @@ export { CodebaseLinks, MAX_SCAN_DEPTH, MAX_SCAN_ENTRIES, MAX_SCAN_FILES, MAX_SO
 export { REDESIGN_LIMITS, analyzeCodebase, applyRedesignPlan, assertNoSymlinkPath, assertWorkspaceRoot, extractCssCustomProperties, patchCssTokensSource, patchJsxClassStrings, planRedesign, readBoundedWorkspaceFile, readRedesignJournal, resolveSafeWorkspaceFile, rollbackRedesign, validateRollbackTargets, verifyCssTokenPatchInvariance, verifyFunctionalInvariance, type PlannedFilePatch, type RedesignPlan, type ValidatedJournalEntry } from "./redesign.ts";
 export { RESEARCH_LIMITS, captureUrlReferenceMetrics, createLocalReferencePack, ensureRealDirectory, extractPatternsFromSource, isPrivateOrNonGlobalIp, listLocalReferencePacks, validatePackFileName, writeLocalReferencePack, type LocalReferenceEntryInput } from "./research.ts";
 export { BENCHMARK_CATEGORIES, BENCHMARK_RUBRIC, runBenchmarkSuite, scoreAccessibilityFindings, type BenchmarkCategorySpec, type RubricDimension } from "./benchmark.ts";
+export { COMPARATIVE_ARMS, COMPARATIVE_SCHEMA, COMPARATIVE_TASKS, renderComparativeTaskHtmlArtifacts, runComparativeEvaluation, type ComparativeArmId, type ComparativeTaskSpec } from "./comparative-eval.ts";
+export { BLINDED_EVAL_SCHEMA, createBlindedEvaluationPack, scoreBlindedEvaluationPack, scrubCandidateHtml, type BlindedCandidateScoreInput, type BlindedReviewerSubmission } from "./blinded-eval.ts";
 export { WORKFLOW_STAGES, runDesignWorkflow, type WorkflowOptions } from "./workflow.ts";
 export * as sdk from "./sdk.ts";
 export { type CodeSource, type ImportJsxOptions } from "./code.ts";
