@@ -30,14 +30,14 @@ import {
 ## Capabilities
 
 ### 1. Design Intelligence, Taste & Motion
-- `DOMAIN_ARCHETYPES`, `ARCHETYPE_IDS`, `getDomainArchetype(id)`
-- `planDesignDirections({ domain, productName, audience, density, themePreference })` — generates 3 distinct WCAG-AA token-ready aesthetic directions
-- `evaluateTaste(document, { rootId })` — brief-aware deterministic defect, heuristic, and subjective critique
-- `MOTION_TOKENS`, `MOTION_PRESETS`, `compileMotionStylesheet(...)`, `compileMotionReact(...)`, `evaluateMotionFrequency(...)`, `lintMotionCss(...)`
-- `listSkills()`, `getSkill(id)`, `renderSkillMarkdown(id)` — 19 official Ninerr agent design skills
+- `DOMAIN_ARCHETYPES`, `ARCHETYPE_IDS`, `getDomainArchetype(id)` — 10 domain archetypes including `ai-workspace` and RTL typography
+- `planDesignDirections({ domain, productName, audience, density, themePreference, locale, direction })` — generates 3 distinct WCAG-AA token-ready aesthetic directions
+- `evaluateTaste(document, { rootId })` — brief-aware deterministic defect, heuristic, and subjective critique (including RTL and keyboard rules)
+- `MOTION_TOKENS`, `MOTION_PRESETS`, `MOTION_PRESET_IDS`, `compileMotionStylesheet(...)`, `compileMotionReact(...)`, `evaluateMotionFrequency(...)`, `lintMotionCss(...)`
+- `listSkills()`, `getSkill(id)`, `renderSkillMarkdown(id)` — 22 official Ninerr agent design skills
 
 ### 2. Native Components & Design Systems
-- `NINERR_COMPONENT_CATEGORIES`, `searchNinerrComponents(query)`, `getNinerrComponent(id)`, `buildComponentOperations(...)`
+- `NINERR_COMPONENT_CATEGORIES`, `searchNinerrComponents(query)`, `getNinerrComponent(id)`, `buildComponentOperations(...)` — 48 WCAG-AA token-bound components across 8 categories
 - `auditDesignSystem(document)` — detects unused tokens, duplicates, missing modes, hardcoded matches, and cross-mode WCAG contrast failures
 - `generateHighContrastMode(document)`, `planThemeMigration(document, ...)`, `compileBreakpointsStylesheet(...)`, `planRegistryItemUpdate(...)`
 - `exportDtcgTokens(document)`, `planDtcgTokens(document, json)`
@@ -47,7 +47,8 @@ import {
 - `buildCritiqueReport({ document, tasteFindings, systemFindings, visionCaptures })`
 - `improveDesignInMemory(document, { maxIterations, evaluate })` — bounded, non-regressing in-memory repair loop
 
-### 4. Multi-Framework Code Export & Existing-App Redesign
+### 4. Multi-Framework Code Export, 10-Stage Workflow & Existing-App Redesign
+- `WORKFLOW_STAGES`, `runDesignWorkflow(options)` — deterministic 10-stage autonomous workflow (`init` -> domain brief -> tokens -> components -> critique -> repair -> optional vision -> multi-framework export)
 - `exportHtml`, `exportJsx`, `exportTailwind`, `exportVue`, `exportSvelte`, `exportAstro`, `importJsx`
 - `analyzeCodebase(workspaceRoot)` — static offline framework, styling, route, token, and functional contract discovery
 - `verifyFunctionalInvariance(beforeSource, afterSource, filePath)` — Whole-File `@babel/parser` Business-Logic & JSX Functional-Contract Invariance Gate
@@ -58,8 +59,10 @@ import {
 - `extractPatternsFromSource({ html, css })` — offline palette, typography, spacing, layout, and custom-property extractor (`observed-inspiration-only`)
 - `createLocalReferencePack({ packId, entries })`, `writeLocalReferencePack(...)`, `listLocalReferencePacks(dir)`
 
-### 6. Reproducible Benchmarks
-- `BENCHMARK_CATEGORIES`, `BENCHMARK_RUBRIC`, `runBenchmarkSuite({ categories, includeVision })` — runs the 14-category offline benchmark suite with strict separation of automated metrics (65 pts) and pending blinded human rubrics (35 pts).
+### 6. Reproducible Comparative & Blinded AI Benchmarks
+- `BENCHMARK_CATEGORIES`, `BENCHMARK_RUBRIC`, `runBenchmarkSuite({ categories, includeVision })` — runs the 14-category offline benchmark suite with strict separation of automated metrics (max 65 pts) and pending blinded human rubrics (35 pts, strictly `null`).
+- `COMPARATIVE_SCHEMA`, `COMPARATIVE_ARMS`, `COMPARATIVE_TASKS`, `runComparativeEvaluation({ taskIds, includeVision })` — executes controlled 3-arm comparisons across 14 categories under identical deterministic and `--vision` evaluators.
+- `BLINDED_EVAL_SCHEMA`, `createBlindedEvaluationPack({ outDir, taskIds, seed, includeScreenshots, replace })`, `scoreBlindedEvaluationPack({ packPath, keyPath, reviews })` — builds scrubbed, seeded, order-randomized desktop+mobile screenshot packs and validates `>= 2` independent AI reviewers (`isHuman: false`, keeping human judgments explicitly `null`).
 
 ## Example: Plan, Critique, and Export Offline
 
