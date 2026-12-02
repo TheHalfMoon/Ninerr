@@ -159,7 +159,7 @@ export function buildDomainSeededDocument({
   audience,
   locale,
   direction,
-  directionIndex = 0,
+  directionIndex,
   documentId = `doc-${randomUUID().slice(0, 12)}`,
 }: {
   title: string;
@@ -186,9 +186,10 @@ export function buildDomainSeededDocument({
     ...(locale ? { locale } : {}),
     ...(direction ? { direction } : {}),
   });
-  const dirIdx = Number.isInteger(directionIndex)
+  const recommendedIdx = planned.directions.findIndex((d) => d.id === planned.recommendedDirectionId);
+  const dirIdx = typeof directionIndex === "number" && Number.isInteger(directionIndex)
     ? Math.max(0, Math.min(planned.directions.length - 1, directionIndex))
-    : 0;
+    : (recommendedIdx >= 0 ? recommendedIdx : 0);
   const dir = planned.directions[dirIdx];
   const rtl = isRtlBrief(planned.brief);
 
@@ -250,7 +251,7 @@ export function buildDomainSeededDocument({
             "font-family": "var(--font-body)",
             ...(rtl ? { "letter-spacing": "0px", "text-align": "start" } : {}),
           },
-          stylesheet: bpCss,
+          stylesheet: `body { background: var(--bg-canvas); color: var(--text-primary); }\n${bpCss}`,
         },
         children: [],
       },
@@ -310,6 +311,74 @@ function selectComponentsForBrief(domain: string, rtl: boolean): string[] {
     return ["navbar", "kpi-card", "data-table", "toast-alert"];
   }
   return ["navbar", "hero-section", "feature-grid", "cta-banner"];
+}
+
+function workflowComponentOptions(
+  compId: string,
+  { productName, domain, rtl }: { productName: string; domain: string; rtl: boolean },
+): Record<string, unknown> {
+  if (compId === "navbar") {
+    return {
+      brand: productName,
+      ctaLabel: domain === "healthcare" ? "Open queue" : domain === "fintech" ? "New transfer" : "Get started",
+    };
+  }
+  if (compId === "hero-section") {
+    return { headline: productName };
+  }
+  if (compId === "rtl-app-shell") {
+    return { title: productName };
+  }
+  if (compId === "chat-thread" || compId === "prompt-composer") {
+    return { rtl };
+  }
+  if (compId === "kpi-card") {
+    if (domain === "healthcare") {
+      return { label: "Median Door-to-Triage", value: "11 min", delta: "-3 min vs 7d average" };
+    }
+    if (domain === "fintech") {
+      return { label: "Daily Settled Volume", value: "$4.2M", delta: "+9.4% vs 7d average" };
+    }
+    if (domain === "admin-data") {
+      return { label: "Median Checkout Conversion", value: "4.82%", delta: "+0.6% vs last 14d" };
+    }
+  }
+  if (compId === "data-table") {
+    if (domain === "healthcare") {
+      return {
+        columns: ["Patient Queue", "Triage Level", "Wait Time"],
+        rows: [
+          ["Bay 04 - Cardiac Check", "Urgent", "06 min"],
+          ["Bay 11 - Follow-up", "Stable", "14 min"],
+        ],
+      };
+    }
+    if (domain === "fintech") {
+      return {
+        columns: ["Ledger Rail", "Status", "Settlement"],
+        rows: [
+          ["Treasury Batch #412", "Active", "1.4 s"],
+          ["SEPA Instant Clear", "Active", "0.8 s"],
+        ],
+      };
+    }
+    if (domain === "developer-tools") {
+      return {
+        columns: ["Service Target", "Status", "P95 Latency"],
+        rows: [
+          ["Trace Collector", "Healthy", "14 ms"],
+          ["Symbolicator Worker", "Healthy", "22 ms"],
+        ],
+      };
+    }
+  }
+  if (compId === "toast-alert") {
+    return {
+      title: `${productName} Ready`,
+      message: "Workspace tokens, typography, and layout checks synced cleanly.",
+    };
+  }
+  return {};
 }
 
 /**
@@ -396,7 +465,7 @@ export async function runDesignWorkflow(options: WorkflowOptions = {}) {
     audience: options.audience,
     locale: options.locale,
     direction: options.direction,
-    directionIndex: options.directionIndex ?? 0,
+    ...(options.directionIndex !== undefined ? { directionIndex: options.directionIndex } : {}),
     documentId,
   });
   let doc = seeded.doc;
@@ -409,21 +478,65 @@ export async function runDesignWorkflow(options: WorkflowOptions = {}) {
   });
   stages.push({ stage: "tokens", ok: true, detail: { tokenCount: seeded.tokenCount, modes: ["light", "dark"] } });
 
-  // Stage 5: Layout & accessible native components
+  // Stage 5: Layout & accessible native components (navbar before h1; skip extra h1 if hero-section supplies h1)
   const selectedComponents = selectComponentsForBrief(domain, seeded.rtl);
-  for (let i = 0; i < selectedComponents.length; i += 1) {
-    const compId = selectedComponents[i];
+  const insertComponent = (compId: string, prefix: string, txId: string) => {
     const built = buildComponentOperations(compId, {
       parentId: "frame-root",
       insertIndex: doc.nodes["frame-root"].children.length,
-      idPrefix: `wf${i}`,
+      idPrefix: prefix,
+      options: workflowComponentOptions(compId, { productName, domain, rtl: seeded.rtl }),
     });
     doc = applyTransaction(doc, {
-      id: `wf-cmp-${i}`,
+      id: txId,
       actor: "ninerr-workflow",
       intent: `Add component ${compId}`,
       operations: built.operations,
     }).document;
+  };
+  let startIdx = 0;
+  if (selectedComponents[0] === "navbar") {
+    insertComponent("navbar", "wf0", "wf-cmp-0");
+    startIdx = 1;
+  }
+  if (!selectedComponents.includes("hero-section")) {
+    doc = applyTransaction(doc, {
+      id: "wf-page-heading",
+      actor: "ninerr-workflow",
+      intent: "Add primary page heading",
+      operations: [
+        {
+          type: "insert-node",
+          parentId: "frame-root",
+          index: doc.nodes["frame-root"].children.length,
+          node: {
+            id: "wf-page-h1",
+            type: "element",
+            props: {
+              tag: "h1",
+              name: "Page Heading",
+              style: {
+                "font-size": "32px",
+                "line-height": "1.2",
+                margin: "0",
+                color: "var(--text-primary)",
+                "font-family": "var(--font-heading)",
+                ...(seeded.rtl ? { "letter-spacing": "0px", "text-align": "start" } : {}),
+              },
+            },
+          },
+        },
+        {
+          type: "insert-node",
+          parentId: "wf-page-h1",
+          index: 0,
+          node: { id: "wf-page-h1-t", type: "text", props: { text: productName } },
+        },
+      ],
+    }).document;
+  }
+  for (let i = startIdx; i < selectedComponents.length; i += 1) {
+    insertComponent(selectedComponents[i], `wf${i}`, `wf-cmp-${i}`);
   }
   stages.push({
     stage: "layout-and-components",

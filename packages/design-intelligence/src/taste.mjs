@@ -231,6 +231,8 @@ export function evaluateTaste(document, { brief: briefOverride = null, rootId = 
     const rawShadow = resolveCssValue(style.boxShadow ?? style["box-shadow"], tokenMap);
     const rawWidth = resolveCssValue(style.width, tokenMap);
     const rawHeight = resolveCssValue(style.height, tokenMap);
+    const rawMinWidth = resolveCssValue(style.minWidth ?? style["min-width"], tokenMap);
+    const rawMinHeight = resolveCssValue(style.minHeight ?? style["min-height"], tokenMap);
     const rawMaxWidth = resolveCssValue(style.maxWidth ?? style["max-width"], tokenMap);
 
     if (rawFontFamily && typeof rawFontFamily === "string") {
@@ -435,8 +437,8 @@ export function evaluateTaste(document, { brief: briefOverride = null, rootId = 
 
     // Interactive touch/click target size check
     if (INTERACTIVE_TAGS.has(tag)) {
-      const h = parsePx(rawHeight ?? "");
-      const w = parsePx(rawWidth ?? "");
+      const h = parsePx(rawHeight ?? "") ?? parsePx(rawMinHeight ?? "");
+      const w = parsePx(rawWidth ?? "") ?? parsePx(rawMinWidth ?? "");
       const minDim = Math.min(h ?? Infinity, w ?? Infinity);
       if (minDim < 24) {
         findings.push({
@@ -445,7 +447,7 @@ export function evaluateTaste(document, { brief: briefOverride = null, rootId = 
           severity: "error",
           nodeId: node.id,
           message: `Interactive <${tag}> dimension (${minDim}px) is below WCAG 2.5.8 minimum 24px target size.`,
-          evidence: { tag, width: rawWidth ?? null, height: rawHeight ?? null },
+          evidence: { tag, width: rawWidth ?? rawMinWidth ?? null, height: rawHeight ?? rawMinHeight ?? null },
           suggestion: "Increase interactive control dimensions or padding to at least 24px (44px on mobile).",
         });
       } else if (brief?.domain === "consumer-mobile" && minDim < 44) {
@@ -455,7 +457,7 @@ export function evaluateTaste(document, { brief: briefOverride = null, rootId = 
           severity: "warning",
           nodeId: node.id,
           message: `Mobile interactive <${tag}> dimension (${minDim}px) is smaller than the 44px thumb-target recommendation.`,
-          evidence: { tag, width: rawWidth ?? null, height: rawHeight ?? null },
+          evidence: { tag, width: rawWidth ?? rawMinWidth ?? null, height: rawHeight ?? rawMinHeight ?? null },
           suggestion: "Size mobile touch controls to at least 44px height for reliable tapping.",
         });
       }

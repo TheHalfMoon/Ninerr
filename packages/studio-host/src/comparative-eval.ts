@@ -51,7 +51,7 @@ export interface ComparativeTaskSpec {
 export const COMPARATIVE_TASKS: readonly ComparativeTaskSpec[] = Object.freeze([
   { id: "saas-dashboard", category: "SaaS Dashboards", title: "Enterprise Revenue Command Dashboard", domain: "enterprise-saas", density: "balanced", themePreference: "light", locale: "en-US", direction: "ltr", components: ["navbar", "kpi-card", "data-table"], kind: "greenfield" },
   { id: "developer-tools", category: "Developer Tools", title: "CLI Telemetry and Trace Inspector", domain: "developer-tools", density: "compact", themePreference: "dark", locale: "en-US", direction: "ltr", components: ["command-bar", "tabs", "badge"], kind: "greenfield" },
-  { id: "ai-chat-workspace", category: "AI Chat Applications", title: "Multi-Tool Agent Copilot Studio", domain: "ai-workspace", density: "balanced", themePreference: "dark", locale: "en-US", direction: "ltr", components: ["chat-thread", "prompt-composer", "tool-call-card"], kind: "greenfield" },
+  { id: "ai-chat-workspace", category: "AI Chat Applications", title: "Multi-Tool Agent Copilot Studio", domain: "ai-workspace", density: "balanced", themePreference: "dark", locale: "en-US", direction: "ltr", components: ["chat-thread", "tool-call-card", "prompt-composer"], kind: "greenfield" },
   { id: "healthcare-clinical", category: "Healthcare Applications", title: "Clinical Triage & Patient Ward Queue", domain: "healthcare", density: "balanced", themePreference: "light", locale: "en-US", direction: "ltr", components: ["toast-alert", "kpi-card", "data-table"], kind: "greenfield" },
   { id: "ecommerce-storefront", category: "E-Commerce", title: "Curated Hardware Storefront & Cart", domain: "ecommerce", density: "spacious", themePreference: "light", locale: "en-US", direction: "ltr", components: ["navbar", "pricing-tiers", "feature-grid"], kind: "greenfield" },
   { id: "product-landing", category: "Landing Pages", title: "Product Launch Architecture Landing", domain: "ecommerce", density: "spacious", themePreference: "light", locale: "en-US", direction: "ltr", components: ["navbar", "hero-section", "cta-banner"], kind: "greenfield" },
@@ -329,6 +329,344 @@ function buildStaticSkillArmCDoc(spec: ComparativeTaskSpec) {
   return doc;
 }
 
+const COMPARATIVE_TASK_CONTENT: Record<string, { subtitle: string; components: Record<string, Record<string, unknown>> }> = {
+  "saas-dashboard": {
+    subtitle: "Quarterly ARR pacing, cohort expansion, and regional pipeline health across enterprise accounts.",
+    components: {
+      navbar: {
+        brand: "Horizon RevOps",
+        links: [
+          { label: "Pipeline", href: "#pipeline", active: true },
+          { label: "Cohorts", href: "#cohorts" },
+          { label: "Forecast", href: "#forecast" },
+        ],
+        ctaLabel: "Export report",
+      },
+      "kpi-card": {
+        label: "Committed Annual Recurring Revenue",
+        value: "$14.8M",
+        delta: "+18.2% net dollar retention YoY",
+      },
+      "data-table": {
+        columns: ["Account", "Health", "Annual Contract"],
+        rows: [
+          ["Northstar Bio", "Healthy", "$420,000"],
+          ["Kestrel Logistics", "Healthy", "$285,000"],
+        ],
+      },
+    },
+  },
+  "developer-tools": {
+    subtitle: "Sub-millisecond distributed span search, live stderr tails, and worker queue diagnostics.",
+    components: {
+      "command-bar": {
+        placeholder: "Filter trace ID, service route, or status code...",
+        commands: [
+          "Isolate p99 spans slower than 250 ms",
+          "Inspect worker-pool crash frame #8f4c2a",
+        ],
+      },
+      tabs: {
+        variant: "segmented",
+        tabs: ["Live Traces", "Stderr Logs", "Queue Depth"],
+        panelText: "Showing 1,284 sampled edge spans across 18 worker nodes with zero dropped packets.",
+      },
+      badge: { label: "Streaming Live", variant: "success" },
+    },
+  },
+  "ai-chat-workspace": {
+    subtitle: "Streaming multi-tool assistant workspace with inspectable diffs and explicit approval controls.",
+    components: {
+      "chat-thread": {
+        ariaLabel: "Copilot conversation",
+        userText: "Review the tax rounding pull request and stage the isolated fix before deployment.",
+        assistantLabel: "Copilot Studio",
+        assistantText: "Checked src/tax-engine.ts line 142 and verified all 24 unit tests; prepared a two-line patch awaiting approval.",
+      },
+      "tool-call-card": {
+        toolName: "apply_patch",
+        statusLabel: "Confirmation required",
+        payload: "{\"file\": \"src/tax-engine.ts\", \"suitePassed\": 24, \"scope\": \"rounding\"}",
+        declineLabel: "Reject",
+        approveLabel: "Approve patch",
+      },
+      "prompt-composer": {
+        ariaLabel: "Prompt composer",
+        label: "Follow-up instruction",
+        placeholder: "Ask Copilot to verify edge cases, explain diffs, or prepare release checks...",
+        sendLabel: "Send",
+      },
+    },
+  },
+  "healthcare-clinical": {
+    subtitle: "Real-time clinical bay capacity, nurse handoff alerts, and emergency triage prioritization.",
+    components: {
+      "toast-alert": {
+        variant: "info",
+        title: "Ward B Recovery Update",
+        message: "Two post-op stabilization bays sanitized and cleared for incoming triage.",
+        dismissLabel: "Acknowledge",
+      },
+      "kpi-card": {
+        label: "Median Door-to-Triage",
+        value: "11 min",
+        delta: "-3 min vs 7-day rolling baseline",
+      },
+      "data-table": {
+        columns: ["Bay Assignment", "Status", "Wait Time"],
+        rows: [
+          ["Bay 04 - Cardiac Check", "Active", "06 min"],
+          ["Bay 11 - Follow-up", "Ready", "14 min"],
+        ],
+      },
+    },
+  },
+  "ecommerce-storefront": {
+    subtitle: "Precision audio hardware machined for project studios, shipped calibrated direct from our workshop.",
+    components: {
+      navbar: {
+        brand: "Atelier Audio",
+        links: [
+          { label: "Hardware", href: "#hardware", active: true },
+          { label: "Bundles", href: "#bundles" },
+          { label: "Warranty", href: "#warranty" },
+        ],
+        ctaLabel: "Bag (2)",
+      },
+      "pricing-tiers": {
+        headingTag: "h2",
+        tiers: [
+          {
+            name: "Field Mic Preamp",
+            price: "$249",
+            copy: "Anodized aluminum chassis, 68 dB clean gain, dual XLR inputs, and USB-C bus power.",
+            cta: "Add to bag",
+            featured: false,
+          },
+          {
+            name: "Studio Kit Pro",
+            price: "$489",
+            copy: "Matched condenser pair, braided copper cables, shock mounts, and hard transit case.",
+            cta: "Add bundle",
+            featured: true,
+          },
+        ],
+      },
+      "feature-grid": {
+        lead: {
+          title: "Discrete Class-A Preamp Topology",
+          copy: "Stepped brass attenuators and zero-latency monitoring give field recordists repeatable gain recall in noisy venues.",
+        },
+        items: [
+          { title: "48V Phantom Relay", copy: "Noise-free per-channel switching with analog peak headroom indicators." },
+          { title: "5-Year Bench Warranty", copy: "Every connector, encoder, and board is serviceable with serialized calibration sheets." },
+        ],
+      },
+    },
+  },
+  "product-landing": {
+    subtitle: "Compact coaxial studio monitors built for accurate near-field imaging.",
+    components: {
+      navbar: {
+        brand: "Vesper Acoustic",
+        links: [
+          { label: "Monitors", href: "#monitors", active: true },
+          { label: "Specs", href: "#specs" },
+          { label: "Audition", href: "#audition" },
+        ],
+        ctaLabel: "Reserve pair",
+      },
+      "hero-section": {
+        eyebrow: "BATCH 04 - AUTUMN BUILD",
+        headline: "Reference monitors calibrated for compact studio rooms.",
+        subcopy: "Point-source coaxial drivers, time-aligned waveguides, and boundary room compensation that stays truthful at low listening levels.",
+        primaryCta: "Configure pair",
+        secondaryCta: "Acoustic measurements",
+      },
+      "cta-banner": {
+        heading: "Hear the room curve in person.",
+        text: "Schedule a private 30-minute listening session in London, Berlin, or Tokyo partner studios.",
+        ctaLabel: "Book session",
+      },
+    },
+  },
+  "enterprise-console": {
+    subtitle: "Workspace authentication policies, hardware passkey enforcement, and SCIM provisioning.",
+    components: {
+      tabs: {
+        variant: "segmented",
+        tabs: ["Access Policies", "Audit Events", "SCIM Directory"],
+        panelText: "Hardware passkeys and 8-hour session lifetimes enforced across all 14 organizational units.",
+      },
+      "settings-panel": {
+        title: "Passkey & SAML Governance",
+        intro: "Configure strict session rotation, hardware token requirements, and export approvals.",
+        prefLabel: "Require phishing-resistant passkeys for workspace admins",
+        toggleLabel: "Enforced",
+      },
+      "switch-control": {
+        label: "Revoke active tokens automatically upon SCIM deprovisioning",
+        variant: "on",
+      },
+    },
+  },
+  "mobile-first-app": {
+    subtitle: "Offline-capable courier dispatch, cold-chain monitoring, and rapid arrival sign-off.",
+    components: {
+      card: {
+        headingTag: "h2",
+        title: "Route 14 - Downtown Express",
+        body: "6 priority pharmacy deliveries remaining. Cold-chain sensor holds +3.4 C within validated band.",
+      },
+      button: {
+        label: "Confirm Stop Arrival",
+        variant: "primary",
+      },
+      "toast-alert": {
+        variant: "success",
+        title: "Dispatch Signed",
+        message: "Recipient signature saved offline and queued for depot confirmation.",
+        dismissLabel: "Done",
+      },
+    },
+  },
+  "forms-onboarding": {
+    subtitle: "Guided tenant provisioning, security verification, and primary data-residency selection.",
+    components: {
+      "auth-card": {
+        headingTag: "h2",
+        product: "Meridian Cloud",
+        subtitle: "Confirm your work email to initialize workspace roles and regional compliance policies.",
+        submitLabel: "Continue setup",
+      },
+      stepper: {
+        ariaLabel: "Onboarding stages",
+        steps: [
+          { label: "1. Identity Verified", status: "done" },
+          { label: "2. Residency Region", status: "current" },
+          { label: "3. Invite Operators", status: "upcoming" },
+        ],
+      },
+      combobox: {
+        label: "Primary data residency region",
+        placeholder: "Choose cloud region...",
+        options: ["EU Frankfurt (eu-central-1)", "US Virginia (us-east-1)"],
+      },
+    },
+  },
+  "analytics-observability": {
+    subtitle: "Checkout conversion cohorts, core Web Vitals distribution, and acquisition channel latency.",
+    components: {
+      "metric-strip": {
+        label: "Funnel performance metrics",
+        metrics: [
+          { label: "Checkout Conversion", value: "4.82%" },
+          { label: "Median LCP", value: "1.14 s" },
+          { label: "Error Budget", value: "99.94%" },
+        ],
+      },
+      "chart-card": {
+        headingTag: "h2",
+        title: "Completed Checkouts by Day",
+        period: "Trailing 5 days",
+        ariaLabel: "Daily completed checkouts trending upward over trailing 5 days",
+      },
+      "data-table": {
+        columns: ["Channel", "Status", "Median TTFB"],
+        rows: [
+          ["Organic Search", "Healthy", "94 ms"],
+          ["Partner Referral", "Healthy", "108 ms"],
+        ],
+      },
+    },
+  },
+  "creative-studio": {
+    subtitle: "Seasonal textile lookbook, dye-lot photography plates, and editorial production notes.",
+    components: {
+      "hero-section": {
+        eyebrow: "COLLECTION NO. 09 - MONOGRAPH",
+        headline: "Raw silk and undyed linen under northern studio light.",
+        subcopy: "Campaign plates, shuttle-loom close-ups, and tactile weave studies documented between Kyoto and Biella.",
+        primaryCta: "View lookbook",
+        secondaryCta: "Press dossier",
+      },
+      "feature-grid": {
+        lead: {
+          title: "Archival Medium-Format Capture",
+          copy: "Unretouched textile grain inspected on calibrated D65 surfaces so weave relief guides layout cadence.",
+        },
+        items: [
+          { title: "Natural Dye Swatches", copy: "Indigo, iron mordant, and walnut husk lots indexed with batch provenance." },
+          { title: "Print Separation Ready", copy: "Uncoated cotton stock curves paired cleanly with digital lookbook crops." },
+        ],
+      },
+      "slide-over-drawer": {
+        title: "Plate Shot Notes",
+        body: "Exposed at 80 mm f/4.0 with northern diffused window light and matte stone backdrop.",
+        closeLabel: "Close notes",
+      },
+    },
+  },
+  "technical-docs": {
+    subtitle: "Wire framing rules, cryptographic session handshakes, and deterministic transport error codes.",
+    components: {
+      navbar: {
+        brand: "Hyperion Protocol",
+        links: [
+          { label: "Guides", href: "#guides", active: true },
+          { label: "Wire Format", href: "#wire" },
+          { label: "SDK", href: "#sdk" },
+        ],
+        ctaLabel: "Spec v2.4",
+      },
+      breadcrumbs: {
+        items: [
+          { label: "Docs", href: "#docs" },
+          { label: "Transport Layer", href: "#transport" },
+          { label: "Handshake Framing", current: true },
+        ],
+      },
+      "split-detail-pane": {
+        headingTag: "h2",
+        items: [
+          { label: "16-Byte Frame Header", active: true },
+          { label: "Session Key Rotation" },
+          { label: "Flow Control Credits" },
+        ],
+        heading: "16-Byte Frame Header Layout",
+        summary: "Every multiplexed packet carries a 1-byte protocol version, 24-bit payload length, stream ID, and backpressure credit flags in network byte order.",
+      },
+    },
+  },
+  "arabic-rtl-workspace": {
+    subtitle: "لوحة عمليات موحدة لمتابعة المؤشرات التشغيلية وتنفيذ الأوامر بدعم كامل للغة العربية.",
+    components: {
+      "rtl-app-shell": {
+        title: "منصة التحليلات الذكية",
+        navItems: ["لوحة العمليات", "سجل التنفيذ"],
+        heading: "ملخص الأداء التشغيلي المباشر",
+        summary: "جميع قنوات المعالجة متصلة وتعمل ضمن الحد المستهدف للاستجابة:",
+        statusBadge: "SLA 99.4%",
+      },
+      "chat-thread": {
+        rtl: true,
+        ariaLabel: "محادثة مساعد العمليات",
+        userText: "تحقق من زمن استجابة بوابة المدفوعات وتوافر العقد الاحتياطية اليوم.",
+        assistantLabel: "مساعد العمليات الذكي",
+        assistantText: "تعمل جميع العقد بثبات بنسبة توافر 99.4% وبزمن استجابة 18ms دون أخطاء معلقة.",
+      },
+      "prompt-composer": {
+        rtl: true,
+        ariaLabel: "محرر أوامر التشغيل",
+        label: "أمر التحليل التالي",
+        placeholder: "اكتب تعليمات التحليل أو التقرير التشغيلي المطلوب...",
+        attachLabel: "إرفاق بيانات",
+        sendLabel: "تنفيذ",
+      },
+    },
+  },
+};
+
 function buildNinerrArmBDoc(spec: ComparativeTaskSpec) {
   if (!(ARCHETYPE_IDS as readonly string[]).includes(spec.domain)) {
     throw new StudioError(500, "invalid-comparative-domain", `unknown archetype domain ${JSON.stringify(spec.domain)}`);
@@ -342,8 +680,10 @@ function buildNinerrArmBDoc(spec: ComparativeTaskSpec) {
     locale: spec.locale,
     direction: spec.direction,
   });
-  const dir = planned.directions[0];
+  const recommendedIdx = planned.directions.findIndex((d) => d.id === planned.recommendedDirectionId);
+  const dir = recommendedIdx >= 0 ? planned.directions[recommendedIdx] : planned.directions[0];
   const isDarkDefault = spec.themePreference === "dark";
+  const rtl = spec.direction === "rtl" || isRtlLocale(spec.locale);
   const dsProps = newDesignSystemProps();
   dsProps.collections = [{
     id: "theme",
@@ -370,6 +710,10 @@ function buildNinerrArmBDoc(spec: ComparativeTaskSpec) {
     desktop: "[data-ninerr-page] { padding: 32px; gap: 24px; }",
   });
 
+  const taskCopy = COMPARATIVE_TASK_CONTENT[spec.id];
+  const hasHeroComponent = spec.components.includes("hero-section");
+  const startsWithNavbar = spec.components[0] === "navbar";
+
   let doc = createDocument({
     id: `cmp-b-${spec.id}`,
     name: spec.title,
@@ -381,7 +725,7 @@ function buildNinerrArmBDoc(spec: ComparativeTaskSpec) {
         props: {
           name: spec.title,
           tag: "main",
-          ...(spec.direction === "rtl" ? { dir: "rtl" } : {}),
+          attributes: { lang: spec.locale, dir: spec.direction },
           style: {
             width: "100%",
             "max-width": "1200px",
@@ -393,29 +737,12 @@ function buildNinerrArmBDoc(spec: ComparativeTaskSpec) {
             background: "var(--bg-canvas)",
             color: "var(--text-primary)",
             "font-family": "var(--font-body)",
+            ...(rtl ? { "letter-spacing": "0px", "text-align": "start" } : {}),
           },
           stylesheet: `* { box-sizing: border-box; }\nbody { background: var(--bg-canvas); color: var(--text-primary); }\n${motionCss}\n${bpCss}`,
         },
-        children: ["hero-h1"],
+        children: [],
       },
-      {
-        id: "hero-h1",
-        type: "element",
-        parentId: "root-frame",
-        props: {
-          tag: "h1",
-          name: "Headline",
-          style: {
-            "font-size": "32px",
-            "line-height": "1.2",
-            margin: "0",
-            color: "var(--text-primary)",
-            "font-family": "var(--font-heading)",
-          },
-        },
-        children: ["hero-h1-t"],
-      },
-      { id: "hero-h1-t", type: "text", parentId: "hero-h1", props: { text: spec.title } },
     ],
   });
 
@@ -429,17 +756,92 @@ function buildNinerrArmBDoc(spec: ComparativeTaskSpec) {
     }));
   }
 
-  for (let i = 0; i < spec.components.length; i += 1) {
-    const compId = spec.components[i];
+  const appendComponent = (compId: string, index: number) => {
     if (!getNinerrComponent(compId)) {
       throw new StudioError(500, "missing-comparative-component", `component ${compId} not found`);
     }
+    const opts = taskCopy?.components?.[compId] ?? {};
     const built = buildComponentOperations(compId, {
       parentId: "root-frame",
       insertIndex: doc.nodes["root-frame"].children.length,
-      idPrefix: `c${i}`,
+      idPrefix: `c${index}`,
+      options: opts,
     });
     doc = applyOps(doc, built.operations);
+  };
+
+  let startIdx = 0;
+  if (startsWithNavbar) {
+    appendComponent(spec.components[0], 0);
+    startIdx = 1;
+  }
+
+  if (!hasHeroComponent) {
+    const headerOps: Record<string, unknown>[] = [
+      {
+        type: "insert-node",
+        parentId: "root-frame",
+        index: doc.nodes["root-frame"].children.length,
+        node: {
+          id: "hero-h1",
+          type: "element",
+          props: {
+            tag: "h1",
+            name: "Headline",
+            style: {
+              "font-size": "32px",
+              "line-height": "1.2",
+              margin: "0",
+              color: "var(--text-primary)",
+              "font-family": "var(--font-heading)",
+              ...(rtl ? { "letter-spacing": "0px", "text-align": "start" } : {}),
+            },
+          },
+        },
+      },
+      {
+        type: "insert-node",
+        parentId: "hero-h1",
+        index: 0,
+        node: { id: "hero-h1-t", type: "text", props: { text: spec.title } },
+      },
+    ];
+    if (taskCopy?.subtitle) {
+      headerOps.push(
+        {
+          type: "insert-node",
+          parentId: "root-frame",
+          index: doc.nodes["root-frame"].children.length + 1,
+          node: {
+            id: "hero-sub",
+            type: "element",
+            props: {
+              tag: "p",
+              name: "Subtitle",
+              style: {
+                "font-size": "15px",
+                "line-height": "1.55",
+                margin: "0",
+                "max-width": "65ch",
+                color: "var(--text-muted)",
+                ...(rtl ? { "letter-spacing": "0px", "text-align": "start" } : {}),
+              },
+            },
+          },
+        },
+        {
+          type: "insert-node",
+          parentId: "hero-sub",
+          index: 0,
+          node: { id: "hero-sub-t", type: "text", props: { text: taskCopy.subtitle } },
+        },
+      );
+    }
+    doc = applyOps(doc, headerOps);
+  }
+
+  for (let i = startIdx; i < spec.components.length; i += 1) {
+    appendComponent(spec.components[i], i);
   }
 
   const hc = generateHighContrastMode(doc, { collectionId: "theme" });
