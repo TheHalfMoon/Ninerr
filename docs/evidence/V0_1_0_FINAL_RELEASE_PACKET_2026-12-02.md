@@ -39,13 +39,13 @@ Every required check ran and passed on the exact PR #495 commit prior to normal 
 | Job / Workflow | Platform | Outcome | Duration | Exact Test Totals / Scope |
 | --- | --- | --- | --- | --- |
 | `Foundation checks` (run `46959621597`) | `ubuntu-latest` (`Node 22`) | **PASS** | `8m46s` | `1476` total: `1463` pass, `0` fail, `13` skipped (`2` Windows NTFS/drive tests `#270` + `11` Windows ACL tests) |
-| `Foundation checks (windows-latest)` | `windows-latest` (`Node 22`) | **PASS** | `15m08s` | `1474` total: `1467` pass, `0` fail, `7` skipped (`3` POSIX proxy-wrapper `#266` fail-closed + `3` Windows no-FIFO + `1` POSIX owner/mode `#1399`) |
-| `Foundation checks (macos-latest)` | `macos-latest` (`Node 22`) | **PASS** | `11m06s` | `1474` total: `1461` pass, `0` fail, `13` skipped (`2` Windows NTFS/drive tests `#270` + `11` Windows ACL tests) |
+| `Foundation checks (windows-latest)` | `windows-latest` (`Node 22`) | **PASS** | `15m08s` | `1474` total: `1467` pass, `0` fail, `7` skipped (`3` POSIX proxy-wrapper `#266` fail-closed + `3` Windows no-FIFO + `1` POSIX owner/mode check `#268`) |
+| `Foundation checks (macos-latest)` | `macos-latest` (`Node 22`) | **PASS** | `11m06s` | `1474` total: `1461` pass, `0` fail, `13` skipped (`2` Windows NTFS/drive tests `#270` + `11` Windows ACL tests `#268`) |
 | `Desktop package (linux-x64)` | `ubuntu-latest` | **PASS** | `7m15s` | Frozen Desktop app archive, corresponding-source check, offline smoke & journey |
 | `Desktop package (win32-x64)` | `windows-latest` | **PASS** | `3m40s` | Frozen Desktop app archive, corresponding-source check, offline smoke & journey |
 | `Desktop package (darwin-arm64)` | `macos-latest` | **PASS** | `3m25s` | Frozen Desktop app archive, corresponding-source check, offline smoke & journey |
 | `delegate-review` (`open-code-review`) | `ubuntu-latest` | **PASS** | `12s` | Deterministic delegation diff & rule resolution |
-| Identity Gate & Census | All runners / local | **PASS** | — | `node scripts/identity-census.mjs --verify --check` -> `0` findings (`912` files) |
+| Identity Gate & Census | All runners / local | **PASS** | — | `node scripts/identity-census.mjs --verify --check` -> `0` findings (`912` files on PR #495; `913` files on PR #496) |
 | Smoke Test (`npm run smoke`) | Local & Release | **PASS** | — | Document SHA-256 `5a8a64868a84411d5d3620416d205963fa8f47e66749159cfebba6e805bd0785`, Emitted JSX `be063c7d78b0a482dfa9583f71daf0c5bdbb35db7612f0694deee34f5598a4de` |
 
 ---
@@ -96,10 +96,10 @@ npm run check
 node scripts/build-engine.mjs --pack
 node scripts/build-engine.mjs --pack
 
-# 3. Canonical UTF-8 LF CycloneDX 1.5 SBOM & self-verifying evidence bundle
-node -e 'const {execFileSync}=require("node:child_process"),fs=require("node:fs"); fs.writeFileSync("sbom.cdx.json", execFileSync("node", ["scripts/sbom.mjs"], {encoding:"utf8"}).replace(/\r\n/g,"\n"), "utf8");'
-node scripts/release-bundle.mjs ./release-bundle --source-commit <FINAL_MAIN_SHA>
-node scripts/release-bundle.mjs --verify ./release-bundle
+# 3. Canonical UTF-8 LF CycloneDX 1.5 SBOM & self-verifying evidence bundle (run with output directed to <release-dir> outside repo checkout)
+node -e "const{execFileSync}=require('node:child_process'),fs=require('node:fs');fs.writeFileSync('<release-dir>/sbom.cdx.json',execFileSync('node',['scripts/sbom.mjs'],{encoding:'utf8'}).replace(/\r\n/g,'\n'),'utf8');"
+node scripts/release-bundle.mjs <release-dir>/release-bundle --source-commit <FINAL_MAIN_SHA>
+node scripts/release-bundle.mjs --verify <release-dir>/release-bundle
 ```
 
 Offline install, `<60s` first-run adoption (`ninerr doctor`, `ninerr quickstart`, `ninerr workflow`), in-place upgrade reinstall, and clean `npm uninstall -g` preserving user `.ninerr` project folders are verified against the final tarball (`ninerr-0.1.0.tgz`) before retaining all artifacts in `<release-dir>`.
