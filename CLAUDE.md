@@ -26,18 +26,19 @@ The existing project is already planned and implemented through the current cano
 
 ## Capabilities
 
-Probed via `ps-doctor` on Windows host (Node.js 24.19.0):
+Probed via `ps-doctor` on Windows host (`Node.js v24.19.0`, `npm 11.17.0`, `git 2.56.1.windows.1`, `gh 2.96.0`):
 
 - repository context: native workspace search/read tools (Graft when already available per `AGENTS.md`)
 - pstack workflow: project-local `.claude/skills/ps-*` (`ps-review`, `ps-doctor`, `ps-resume`, `ps-close`, etc.)
-- correctness & security review: fresh-context subagents + inline correctness/security bars (dedicated ECC reviewer agent pack absent in `~/.claude/agents`)
+- correctness & security review: fresh-context subagents + inline correctness/security bars (dedicated ECC reviewer agent pack absent)
 - parsimony review: inline parsimony bar (`ponytail` skill absent)
-- product & browser eyes: `@ninerr/vision` over local Microsoft Edge (`msedge.exe` via `discoverBrowser()`); standalone `chrome-devtools` MCP absent
+- product & browser eyes: `@ninerr/vision` (`playwright-core 1.56.1` + system Microsoft Edge via `discoverBrowser()`); standalone `chrome-devtools` MCP absent
 - canvas gate: inline confirmation / existing MCP elicitation (`ecc-plan-canvas` absent)
-- Alibaba Open Code Review: `ocr v1.14.5` installed (`ocr delegate preview` / `ocr delegate rule` deterministic file & rule resolution; `.github/workflows/open-code-review-delegate.yml`) — LLM endpoint not configured for `ocr review`, so model review runs via fresh-context subagents
-- mechanical gate: `npm run check` (`scripts/check-syntax.mjs`, `scripts/check-generated-records.mjs`, `tests/*.test.mjs`), `npm run smoke`, `node scripts/identity-census.mjs --check`, `node scripts/identity-census.mjs --verify`, `npm run sbom`
+- Alibaba Open Code Review: `ocr v1.14.6` (`open-code-review`) installed (`ocr delegate preview` / `ocr delegate rule` deterministic file & rule resolution; `.github/workflows/open-code-review-delegate.yml`) — LLM endpoint unconfigured for `ocr review`, so code review runs via fresh-context subagents
+- installed AI client CLIs probed: Claude Code (`2.1.291`), Codex CLI (`0.163.0`), Gemini CLI (`0.62.0`), OpenCode (`v2.3.2`); `cursor` and `zain` CLIs absent on PATH (config/skill targets verified locally)
+- mechanical gate: `npm run check` (`scripts/check-syntax.mjs`, `scripts/check-generated-records.mjs`, `tests/*.test.mjs`), `npm run smoke`, `node scripts/identity-census.mjs --check`, `node scripts/identity-census.mjs --verify`, `npm run sbom`, `npm run benchmark`
 - independent review: fresh-context reviewer subagent over exact diff (`ps-review` + exact head audit)
-- product & qualification tracking: `docs/MASTER_PLAN.md`, `docs/CAPABILITY_MATRIX.md`
+- product & qualification tracking: `docs/MASTER_PLAN.md`, `docs/CAPABILITY_MATRIX.md`, `docs/CURRENT.md`
 
 Jev is no longer used for reviews, qualification or engineering decisions (founder decision 2026-11-13, `docs/provenance/FOUNDER_DECISION_2026-11-13_RETIRE_JEV.md`). Do not invoke it. Never print, echo, commit, or request `TYPESAFE_API_KEY`.
 

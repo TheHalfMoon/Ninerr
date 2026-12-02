@@ -2,14 +2,16 @@
 
 Latest founder decision: **2026-12-01** (`docs/provenance/FOUNDER_DIRECTIVE_2026-12-01_RELEASE_AND_ADOPTION.md`). For the current `main` commit, consult GitHub; the older SHA references below are historical evidence anchors.
 
-## Wave 1–5 Release Qualification & Universal Adoption (`2026-12-01`)
+## Wave 1–6 Release Qualification, `v0.1.0` Polish & Final Closeout (`2026-12-02`)
 
-Following `d27221f` (`#489`, merged with all 8 engineering subsystems), five final qualification waves advance `v0.1.0` readiness without altering the `62`-tool MCP contract, `benchmark.ts` `64.14/65` deterministic baseline, or preserved Desktop/browser-editor code:
+Following `d27221f` (`#489`, merged with all 8 engineering subsystems), six final qualification & polish waves complete `ninerr v0.1.0` release closeout without altering the `62`-tool MCP contract or preserved Desktop/browser-editor code:
 - **Wave 1 (`#490`, merged `b6d0a1c`):** Reconciled `docs/CAPABILITY_MATRIX.md`, completed universal `ninerr connect` client config/skill installation across all 8 targets (`codex`, `claude`, `opencode`, `antigravity`, `cursor`, `gemini`, `zain`, `sdk`), and verified live Claude Code `2.1.291` + Codex `0.163.0` + OpenCode `2.3.2` MCP sessions (`docs/evidence/UNIVERSAL_CLIENTS_2026-12-01.md`).
 - **Wave 2 (`#491`, merged `43255c7`):** Added `ai-workspace` 10th archetype with RTL typography, RTL/keyboard Taste rules, 22 official Ninerr skills, 48 WCAG-AA components, and 10-stage LTR/RTL `ninerr workflow` + `<60s` `ninerr quickstart` (`tests/universal-connect.test.mjs`, `tests/rtl-a11y-workflow.test.mjs`).
 - **Wave 3 (`#492`, merged `5532db4`):** Added 11-contract Edge E2E functional invariance & SHA-256 rollback fixture suite and isolated production redesign verification (`tests/redesign-functional-journey.test.mjs`, `docs/evidence/REDESIGN_QUALIFICATION_2026-12-01.md`).
 - **Wave 4 (`#493`, merged `19211d5`):** Added 14-task 3-arm comparative evaluation (`ninerr.comparative-eval.v1`) and separately versioned blinded multimodal AI evaluation (`ninerr.blinded-ai-eval.v1`, `isHumanJudgment: false`, preserving `humanAesthetic: null` / `humanUx: null`) in `docs/evidence/COMPARATIVE_AND_BLINDED_EVAL_2026-12-01.md` and `tests/comparative-and-blinded-eval.test.mjs`.
-- **Wave 5 (`v0.1.0` candidate qualification, `docs/evidence/RELEASE_CANDIDATE_V0_1_0_2026-12-01.md`):** Reconciled `README.md`, `docs/SDK.md`, `docs/ENGINE.md`, `docs/MCP_CLIENTS.md`, `docs/CAPABILITY_MATRIX.md`, added `tests/docs-examples.test.mjs`, and executed deterministic double-pack tarball parity, SBOM, `scripts/release-bundle.mjs` verification, offline install/upgrade/uninstall, with **no git tag, no npm publish, and no GitHub Release created**.
+- **Wave 5 (`#494`, merged `9679cdb`):** Reconciled `README.md`, `docs/SDK.md`, `docs/ENGINE.md`, `docs/MCP_CLIENTS.md`, `docs/CAPABILITY_MATRIX.md`, added `tests/docs-examples.test.mjs`, and executed candidate tarball, SBOM, bundle, and install/upgrade/uninstall rehearsals (`docs/evidence/RELEASE_CANDIDATE_V0_1_0_2026-12-01.md`).
+- **Wave 6 — `v0.1.0` Product Polish (`#495`, merged `f9fd13c`):** Added `@layer ninerr-base` (`box-sizing: border-box`, `:focus-visible`, fluid media, reduced-motion guard), raised dark muted text contrast, wrapped/fixed all `48` components down to `320px`, eliminated nested `<main>` landmarks (`dashboard-shell`, `rtl-app-shell`), added `unicode-bidi: isolate` RTL metrics & contextual copy, strengthened `taste:mobile-touch-target`, updated `mcp.ts` `41 -> 48` count, added `tests/responsive-a11y-polish.test.mjs`, and advanced blinded AI score from `17.75/35` to `28.42/35` (`6/6` wins, `isHumanJudgment: false`, `human=null`) in `docs/evidence/V0_1_0_DESIGN_POLISH_EVAL_2026-12-02.md` with green 3-OS GitHub Actions CI.
+- **Closeout & Final Release Packet (`#496`):** Reconciles documentation counts (`docs/MCP.md`, `README.md`, `CLAUDE.md`, `docs/CAPABILITY_MATRIX.md`, `docs/CURRENT.md`), checks npm registry `ninerr` (`E404`), and delivers `docs/evidence/V0_1_0_FINAL_RELEASE_PACKET_2026-12-02.md` (**no git tag, no npm publish, and no GitHub Release created**).
 
 **Master Product, Engineering and Execution Directive (founder, 2026-11-27, latest):** Continuous autonomous engineering is authorized to build Ninerr into the independent, local-first design intelligence layer for AI (`docs/provenance/FOUNDER_DIRECTIVE_2026-11-27_MASTER.md`), tracked in `docs/CAPABILITY_MATRIX.md`. The headless engine (`v0.1.0` baseline) remains the first priority while expanding across declarative headless authoring, design intelligence, taste, motion, skills, editable components, design systems, zero-egress real-browser vision, design critic & bounded improvement, safe existing-application redesign, research, connect CLI/SDK, reproducible benchmarks, and real-world dogfooding. Desktop and web editor code stay preserved and compatible; Desktop/UI direction and external publication / tagging remain founder-owned.
 
@@ -81,21 +83,21 @@ The seven-project dogfooding was run again on `1987c77` with the same outcomes a
 
 ## Canonical main
 
-`8e5d2f96c669dd35eb4cb92dadcca305d57a2824`
+`f9fd13c52154c0c7778d885ec3373878b7b3eebf`
 
-This is the normal merge commit for PR #391 (M05). It is the latest commit whose post-merge run was verified when this page was updated: CI and Desktop completed `SUCCESS` on that exact SHA. Later commits may exist: check the live branch.
+This is the normal merge commit for PR #495 (`v0.1.0` polish); exact-head 3-OS CI (`Foundation checks`, `windows-latest`, `macos-latest`), 3-platform Desktop builds, and `delegate-review` all passed prior to merge. Final release closeout (`#496`) updates documentation and triggers final `main` artifact packaging/verification (`docs/evidence/V0_1_0_FINAL_RELEASE_PACKET_2026-12-02.md`). Consult live GitHub `main` for the latest commit SHA.
 
 ## Before the first release tag (now v0.1.0)
 1. **License.** Resolved: Ninerr is Apache-2.0 (`LICENSE`), after the A/B source-rights audit (`docs/evidence/N0_G7A_LICENSE_2026-10-09.md`).
 2. **Private vulnerability reporting.** Resolved: it is enabled and verified (`SECURITY.md`).
 3. **Publisher signing.** Decided: the release may ship without publisher signing or notarization, stated as such, with checksums and Sigstore build provenance (#139).
 4. **LGPL corresponding source.** The binding is done (`docs/provenance/ELECTRON_CORRESPONDING_SOURCE.json`), and the release workflow verifies it live (`docs/evidence/N0_G7B_ELECTRON_SOURCE_2026-10-09.md`). Decided: the release carries that source alongside its artifacts.
-5. **The tag.** Under the founder's 2026-11-14 update, the first tag is `v0.1.0`, not `v1.0.0`. It requires final Desktop/UI and human acceptance, an approved corresponding-source route, the exact candidate's P10 evidence and separate founder authorization. No tag exists.
+5. **The tag.** Under the founder's 2026-11-14 update, the first tag is `v0.1.0`, not `v1.0.0`. Final UI/human acceptance (`35%` human evaluation rubric remains unmeasured / `null`), approved corresponding-source route, and separate founder authorization are required before tagging or publishing. No tag exists.
 
 ## Canonical facts
 - Product: **Ninerr**, licensed under Apache-2.0. The repository is `TheHalfMoon/Ninerr`.
 - Ninerr does not depend on any donor product or any donor's identity (`docs/evidence/N0_G6_COHERENCE_AUDIT_2026-10-09.md`). The audited register of every source is `docs/provenance/LICENSE_REGISTER.json`.
-- CI runs the full suite on Linux, macOS and Windows (P08-G7). Windows skips 6 tests, each with its reason stated where it runs.
+- CI runs the full suite on Linux, macOS and Windows (P08-G7). On PR #495 (`b7f1ef2`): Windows skipped 7 tests (POSIX proxy wrapper, no FIFOs, POSIX mode), while Linux and macOS skipped 13 tests (Windows NTFS/drive paths and native ACL tests); every skip states its reason where it runs.
 
 ## The program before the rename
 The state of every phase, grain and gate up to N0 is recorded unchanged in `docs/evidence/PROGRAM_STATE_2026-10-09.md`. There, grains 1 to 9, P03, P04, the P05 slices, P06 and PC are `CLOSED_CANONICAL`, P07 Release is active, and P00's gates have the states the record gives them.
