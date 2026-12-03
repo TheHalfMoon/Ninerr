@@ -5,13 +5,18 @@
 
 Ninerr is a free, Apache-2.0, local-first, headless-first, model-agnostic design intelligence engine for AI coding agents and software developers. It gives any agent — Codex, Claude Code, OpenCode, Antigravity, Cursor, Gemini CLI, Zain Workbench, or your own Node.js workflow — deterministic design planning, taste and accessibility critique, motion tokens, 48 native WCAG-AA components, real-browser visual inspection, safe AST-verified redesign of existing codebases, and multi-framework code export, all 100% locally with zero mandatory cloud services, accounts, subscriptions, API keys, or telemetry.
 
-> **Release notice (`v0.1.0`):** Prepared for founder release sign-off — **no git tag, no npm registry package publish (`npm view ninerr` is `E404` / unclaimed), and no GitHub Release exist yet**. The desktop app (`packages/desktop`) and browser editor (`packages/studio-web`) remain intact alongside the headless-first engine (`docs/evidence/V0_1_0_FINAL_RELEASE_PACKET_2026-12-02.md`).
+> **Official npm package (`v0.1.0`):** Install Ninerr globally from npm as `@thehalfmoon/ninerr` (`npm install -g @thehalfmoon/ninerr`), then run `ninerr quickstart`. The `ninerr` CLI executable, local-first offline architecture, desktop app (`packages/desktop`), and browser editor (`packages/studio-web`) remain intact alongside the headless-first engine (`docs/evidence/V0_1_0_FINAL_RELEASE_PACKET_2026-12-02.md`).
 
 ## Quick start (<60 seconds offline)
 
 Ninerr requires Node.js `22.18+` (22.x) or `24.11+`. Installing fetches dependencies; once installed, Ninerr operates offline with zero mandatory cloud APIs, accounts, subscriptions, or default network egress.
 
 ```bash
+# Official npm installation
+npm install -g @thehalfmoon/ninerr
+ninerr quickstart
+
+# Or build/verify from a source checkout
 npm ci --ignore-scripts
 
 # Verify environment, projects folder, and offline readiness
@@ -36,7 +41,7 @@ npm run benchmark
 node bin/ninerr.mjs benchmark compare
 ```
 
-To build and install the standalone Ninerr Engine tarball locally, see `docs/ENGINE.md` and `docs/MCP_CLIENTS.md`. To use Ninerr programmatically from Node.js (`import * as ninerr from "ninerr/sdk"`), see `docs/SDK.md`.
+To install `@thehalfmoon/ninerr` globally (`npm install -g @thehalfmoon/ninerr`) or build the standalone Ninerr Engine tarball locally, see `docs/ENGINE.md` and `docs/MCP_CLIENTS.md`. To use Ninerr programmatically from Node.js (`import * as ninerr from "@thehalfmoon/ninerr/sdk"`), see `docs/SDK.md`.
 
 ## Client integrations
 
@@ -48,7 +53,7 @@ To build and install the standalone Ninerr Engine tarball locally, see `docs/ENG
 | **Antigravity** | `node bin/ninerr.mjs connect antigravity --install-skills ./ninerr-skills` | Config + `22` skill install + programmatic SDK verified |
 | **Gemini CLI** (`0.62.0`) | `node bin/ninerr.mjs connect gemini --install-skills ./ninerr-skills` | Config & CLI discovery probed (`gemini mcp list`); live inference awaits interactive Google OAuth |
 | **Cursor / Zain** | `node bin/ninerr.mjs connect cursor` / `node bin/ninerr.mjs connect zain` | Offline MCP config + `22`-skill install verified; host GUI apps inactive on test machine |
-| **Node.js ESM SDK** | `import * as ninerr from "ninerr/sdk"` | Verified offline outside repo root |
+| **Node.js ESM SDK** | `import * as ninerr from "@thehalfmoon/ninerr/sdk"` | Verified offline outside repo root |
 
 ## Core capabilities
 
@@ -58,7 +63,7 @@ To build and install the standalone Ninerr Engine tarball locally, see `docs/ENG
 - **Ninerr Vision & Critic (`packages/vision`, `packages/design-assurance`):** Zero-dependency native Node CDP driver over local Chromium/Edge/Chrome with 3-layer zero-egress containment, multi-viewport screenshots (`1440x900`, `375x812`, `320x568`), pure-JS PNG pixel diffing, computed DOM/contrast/overflow telemetry, unified static + rendered critique, and bounded in-memory auto-improvement.
 - **Existing-Application Redesign Engine (`packages/studio-host/src/redesign.ts`, `packages/code-ir`):** Offline framework/styling/token/contract discovery, 3-tier bounded CSS & JSX patching (`className`, `cn`, `clsx`, `cx`, `twMerge`, `classNames`), Whole-File `@babel/parser` AST Business-Logic Invariance Gate, SHA-256 plan tokens, atomic multi-file writes, and byte-for-byte rollback journals.
 - **Ninerr Research (`packages/studio-host/src/research.ts`, `packages/import-stack`):** Local rights-aware reference packs (`observed-inspiration-only`), offline HTML/CSS pattern extraction, and explicit opt-in CLI-only pinned-IP HTTPS metric capture (`ninerr research capture --allow-network`).
-- **Multi-Framework Exporters & Local SDK (`packages/studio-host/src/code.ts`, `packages/studio-host/src/sdk.ts`):** Export designs to HTML, React JSX, Tailwind TSX, Vue 3 SFC, Svelte 5 SFC, and Astro, or embed Ninerr directly via `ninerr/sdk`.
+- **Multi-Framework Exporters & Local SDK (`packages/studio-host/src/code.ts`, `packages/studio-host/src/sdk.ts`):** Export designs to HTML, React JSX, Tailwind TSX, Vue 3 SFC, Svelte 5 SFC, and Astro, or embed Ninerr directly via `@thehalfmoon/ninerr/sdk`.
 - **Reproducible Benchmarks, Comparative Eval & Blinded Multimodal AI Eval (`benchmarks/README.md`, `benchmarks/COMPARATIVE.md`, `scripts/benchmark.mjs`):** 14-category offline benchmark, 3-arm comparative evaluation (`ninerr benchmark compare` with optional headless browser `--vision`), and separately versioned blinded multimodal AI evaluation (`ninerr benchmark blind-pack`, `blind-score`, labeled `isHumanJudgment: false`), strictly separating deterministic automated scores (max 65 pts) from unmeasured pending blinded human rubrics (35 pts, `humanAesthetic: null`, `humanUx: null`).
 - **Browser Editor & Desktop App (`packages/studio-web`, `packages/canvas`, `packages/renderer`, `packages/desktop`):** Loopback-only browser editor (`npm start`) and sandboxed Electron desktop app. See `docs/DESKTOP.md`.
 
@@ -90,7 +95,7 @@ npm run benchmark     # 14-category reproducible offline benchmark
 
 - `docs/CAPABILITY_MATRIX.md`: Full capability qualification matrix with test, review, and dogfooding evidence.
 - `docs/ENGINE.md` & `docs/MCP_CLIENTS.md`: Building the headless engine, `<60s` quickstart, and connecting Codex, Claude Code, OpenCode, Antigravity, Cursor, Gemini CLI, Zain, or SDK workflows.
-- `docs/SDK.md`: Programmatic local ESM API (`ninerr` / `ninerr/sdk`).
+- `docs/SDK.md`: Programmatic local ESM API (`@thehalfmoon/ninerr` / `@thehalfmoon/ninerr/sdk`).
 - `docs/MCP.md`: MCP tool catalog, workspace binding, and authorization boundaries.
 - `docs/ARCHITECTURE.md`: Subsystem architecture and invariants.
 - `benchmarks/README.md` & `benchmarks/COMPARATIVE.md`: 14-category benchmark rubric, 3-arm comparative protocol, and blinded multimodal AI protocol.

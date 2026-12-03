@@ -53,7 +53,7 @@ test("CLI commands in README and ENGINE docs match real ninerr commands", () => 
 
 test("every symbol imported in docs/SDK.md exists on ninerr SDK exports", () => {
   const sdkDoc = read("docs/SDK.md");
-  const importBlocks = [...sdkDoc.matchAll(/import\s+\{([^}]+)\}\s+from\s+["']ninerr(?:\/sdk)?["']/gu)];
+  const importBlocks = [...sdkDoc.matchAll(/import\s+\{([^}]+)\}\s+from\s+["']@thehalfmoon\/ninerr(?:\/sdk)?["']/gu)];
   assert.ok(importBlocks.length >= 2, "expected SDK import examples in docs/SDK.md");
   for (const block of importBlocks) {
     const names = block[1]

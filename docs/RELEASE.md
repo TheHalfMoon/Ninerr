@@ -16,7 +16,7 @@ A Ninerr release is a tagged commit together with its signed release files: the 
 
 | File | What it is |
 | --- | --- |
-| `ninerr-<version>.tgz` | The Ninerr Engine: the `ninerr` command and its headless MCP server, as an npm package built by `scripts/build-engine.mjs` from the tagged commit (`docs/ENGINE.md` says how to install it). Building it again from the same commit gives the same file. |
+| `thehalfmoon-ninerr-<version>.tgz` | The Ninerr Engine (`@thehalfmoon/ninerr`): the `ninerr` command and its headless MCP server, as an npm package built by `scripts/build-engine.mjs` from the tagged commit (`docs/ENGINE.md` says how to install it). Building it again from the same commit gives the same file. |
 | `ninerr-release-evidence-<sha>.tar.gz` | The evidence bundle below, as one archive. |
 | `SHA256SUMS` | The SHA-256 of each file above. |
 
@@ -92,7 +92,7 @@ The `Release Evidence` workflow (`.github/workflows/release.yml`) has five jobs.
 - **`collect`** runs no repository or dependency code. It:
   1. downloads the bundle, the engine's tarball, and the three desktop archives with their manifests;
   2. checks that the bundle is for this run's commit, that every archive was packaged from that commit with the bundle's version, and, for a tag, that the tag names that version; then checks each archive against the SHA-256 its manifest records;
-  3. checks that the engine's artifact is only `ninerr-<version>.tgz`, and that its package is `ninerr` at the bundle's version;
+  3. checks that the engine's artifact is only `thehalfmoon-ninerr-<version>.tgz`, and that its package is `@thehalfmoon/ninerr` at the bundle's version;
   4. puts the bundle in one archive and writes `SHA256SUMS` for the engine and the bundle (the desktop archives are checked, kept apart, and not released);
   5. uploads the two files and `SHA256SUMS` as `ninerr-release-<sha>`, kept for 90 days.
 - **`attest`** runs only for a pushed tag matching `v[0-9]*`. It downloads the bundle and the collected files and signs every file with `actions/attest-build-provenance`. These are keyless Sigstore attestations through GitHub OIDC, so no signing key is stored anywhere. It runs no repository or dependency code.

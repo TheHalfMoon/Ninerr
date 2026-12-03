@@ -4,10 +4,10 @@ Ninerr is used by agents through its **headless engine**: a local MCP server on 
 
 ## Requirements
 
-1. Install the engine and run `ninerr doctor`, as `docs/ENGINE.md` says. `doctor` prints the exact command for this computer: `node`, the absolute path of the installed `bin/ninerr.mjs`, and `mcp`.
+1. Install `@thehalfmoon/ninerr` (`npm install -g @thehalfmoon/ninerr` or as `docs/ENGINE.md` says) and run `ninerr doctor`. `doctor` prints the exact command for this computer: `node`, the absolute path of the installed `@thehalfmoon/ninerr/bin/ninerr.mjs`, and `mcp`.
 2. Node.js 22.18 or a later 22.x, or 24.11 or later, on the `PATH` the client sees. Otherwise give the absolute path of Node.js, as `doctor` prints it.
 
-In the templates (`docs/examples/mcp-clients/`), `/ABSOLUTE/PATH/TO/ninerr/bin/ninerr.mjs` stands for that path. Projects go to "Ninerr Projects" in your home folder. To use another folder, add `"--projects", "<absolute folder>"` after `"mcp"`, or set `NINERR_PROJECTS`. On Windows, forward slashes in paths work in every one of these files.
+In the templates (`docs/examples/mcp-clients/`), `/ABSOLUTE/PATH/TO/@thehalfmoon/ninerr/bin/ninerr.mjs` stands for that path. Projects go to "Ninerr Projects" in your home folder. To use another folder, add `"--projects", "<absolute folder>"` after `"mcp"`, or set `NINERR_PROJECTS`. On Windows, forward slashes in paths work in every one of these files.
 
 No token or key appears in any of them: only the client that started the engine can talk to it.
 

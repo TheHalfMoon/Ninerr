@@ -2,7 +2,7 @@
 
 The Ninerr Engine is Ninerr without a graphical interface: a local design engine that AI agents use over MCP. Your agent creates and edits projects, writes previews and code, and saves them in a folder on your computer. You need no editor, browser, desktop app, account or network once it is installed (`docs/HEADLESS.md`).
 
-**Nothing is published yet.** Until the founder approves a release, the engine is built from this repository.
+**Official npm package (`@thehalfmoon/ninerr`):** Install globally with `npm install -g @thehalfmoon/ninerr` (or build the tarball directly from this repository).
 
 ## 1. Prerequisites
 
@@ -10,14 +10,21 @@ The Ninerr Engine is Ninerr without a graphical interface: a local design engine
 - npm, which comes with Node.js.
 - Windows, macOS or Linux.
 
-## 2. Build and install
+## 2. Install or build from source
 
-From a checkout of this repository:
+From public npm:
+
+```sh
+npm install -g @thehalfmoon/ninerr
+ninerr quickstart
+```
+
+Or build from a checkout of this repository:
 
 ```sh
 npm ci --ignore-scripts
 node scripts/build-engine.mjs --pack
-npm install -g --ignore-scripts dist/ninerr-0.1.0.tgz
+npm install -g --ignore-scripts dist/thehalfmoon-ninerr-0.1.0.tgz
 ```
 
 The build writes the engine as an ordinary npm package (`dist/engine`) and its tarball. Each of Ninerr's own packages is bundled in it as plain JavaScript, and its four third-party packages are pinned to the lockfile's versions. Building the same commit again gives the same tarball, byte for byte.
@@ -94,14 +101,14 @@ Every change is in the project's history, attributed to the agent, and the agent
 To upgrade to a newer engine tarball without affecting your saved projects:
 
 ```sh
-npm install -g --ignore-scripts dist/ninerr-0.1.0.tgz
+npm install -g --ignore-scripts dist/thehalfmoon-ninerr-0.1.0.tgz
 ninerr doctor
 ```
 
 To uninstall the CLI and headless MCP server:
 
 ```sh
-npm uninstall -g ninerr
+npm uninstall -g @thehalfmoon/ninerr
 ```
 
 Your projects folder stays until you delete it.
