@@ -43,7 +43,7 @@ test("only tag pushes sign or publish, and those jobs run no repository code", (
     assert.ok(all[name].includes(TAG_ONLY), `${name} runs for pushed tags only`);
     assert.doesNotMatch(all[name], /actions\/checkout|actions\/setup-node|\bnpm\b|\bnode\b/, `${name} runs no repository or dependency code`);
   }
-  assert.doesNotMatch(all.collect, /actions\/checkout|actions\/setup-node|\bnpm\b|\bnode\b/, "collect runs no repository or dependency code");
+  assert.doesNotMatch(all.collect, /actions\/checkout|actions\/setup-node|(?<!-)\bnpm\b|\bnode\b/, "collect runs no repository or dependency code");
   // A job-level condition would skip the job on some trigger; a step's own condition (the tag check) does not.
   for (const name of ["build", "desktop", "collect"]) assert.doesNotMatch(all[name], /^    if:/m, `${name} runs on every trigger`);
   // The tag check is the one step gated on the trigger, and it refuses a tag that is not the product's version.
@@ -69,14 +69,16 @@ test("the release is a draft for an existing tag, and every collected file is si
   assert.match(all.collect, /name: ninerr-engine-\$\{\{ github\.sha \}\}\n {10}path: out\n/, "the engine goes into the release");
   assert.equal((all.collect.match(/^ {10}path: desktop$/gm) ?? []).length, 3, "each desktop archive goes into desktop/, not out/");
   assert.doesNotMatch(all.collect, /"out\/Ninerr-|out\/\$archive/, "no desktop archive is read from the release folder");
-  assert.match(all.collect, /engine="out\/ninerr-\$version\.tgz"/);
+  assert.match(all.collect, /engine="out\/thehalfmoon-ninerr-\$version\.tgz"/);
   assert.match(all.collect, /if \[ "\$\(ls out \| wc -l\)" -ne 1 \] \|\| \[ ! -f "\$engine" \]; then [^\n]*exit 1; fi/, "only the engine's tarball is in its artifact");
-  assert.match(all.collect, /if \[ "\$\(tar -xzOf "\$engine" package\/package\.json \| jq -r '\.name \+ "@" \+ \.version'\)" != "ninerr@\$version" \]; then [^\n]*exit 1; fi/, "it is ninerr at the bundle's version");
+  assert.match(all.collect, /if \[ "\$\(tar -xzOf "\$engine" package\/package\.json \| jq -r '\.name \+ "@" \+ \.version'\)" != "@thehalfmoon\/ninerr@\$version" \]; then [^\n]*exit 1; fi/, "it is @thehalfmoon/ninerr at the bundle's version");
   // One commit and one version across the set: the bundle's, which must be this run's commit and, on a tag, the tag's version.
   assert.match(all.collect, /commit=\$\(jq -r '\.sourceCommit' evidence\/MANIFEST\.json\)/);
   assert.match(all.collect, /if \[ "\$commit" != "\$GITHUB_SHA" \]; then [^\n]*exit 1; fi/);
-  assert.match(all.collect, /case "\$version" in ""\|null\) [^\n]*exit 1 ;; esac/);
-  assert.match(all.collect, /if \[ "\$GITHUB_REF_TYPE" = tag \] && \[ "\$GITHUB_REF_NAME" != "v\$version" \]; then [^\n]*exit 1; fi/);
+  assert.match(all.collect, /if ! printf '%s\\n' "\$version" \| grep -Eq '\^\(0\|\[1-9\]\[0-9\]\*\)\\\.\(0\|\[1-9\]\[0-9\]\*\)\\\.\(0\|\[1-9\]\[0-9\]\*\)\$'; then [^\n]*exit 1; fi/);
+  assert.match(all.collect, /tag_ver_re="\^v\$\(printf '%s' "\$version" \| sed 's\/\[\.\]\//);
+  assert.match(all.collect, /\(-npm\\\.\[1-9\]\[0-9\]\*\)\?\$/);
+  assert.match(all.collect, /if \[ "\$GITHUB_REF_TYPE" = tag \] && ! printf '%s\\n' "\$GITHUB_REF_NAME" \| grep -Eq "\$tag_ver_re"; then [^\n]*exit 1; fi/);
   assert.match(all.collect, /if \[ "\$\(jq -r '\.commit' "\$manifest"\)" != "\$commit" \]; then [^\n]*exit 1; fi/);
   assert.match(all.collect, /if \[ "\$\(jq -r '\.version' "\$manifest"\)" != "\$version" \]; then [^\n]*exit 1; fi/);
   // collect downloads each archive by the exact name the Desktop workflow uploads it under.
@@ -98,7 +100,7 @@ test("what is signed is uploaded as built, before any later step runs", () => {
   const [made, verified, uploaded, engineBuilt, engineUploaded] = build.slice(install + 1, install + 6);
   // Then the engine's tarball, built and uploaded as built, still before any test code runs.
   assert.match(engineBuilt ?? "", /^name: Build the engine package\n {8}run: node scripts\/build-engine\.mjs --out dist\/engine --pack\n/);
-  assert.match(engineUploaded ?? "", /^uses: actions\/upload-artifact@[0-9a-f]{40} # v4\.6\.2\n {8}with:\n {10}name: ninerr-engine-\$\{\{ github\.sha \}\}\n {10}path: dist\/ninerr-\*\.tgz\n/);
+  assert.match(engineUploaded ?? "", /^uses: actions\/upload-artifact@[0-9a-f]{40} # v4\.6\.2\n {8}with:\n {10}name: ninerr-engine-\$\{\{ github\.sha \}\}\n {10}path: dist\/thehalfmoon-ninerr-\*\.tgz\n/);
   assert.ok(made?.startsWith("name: Build the release bundle\n"), "the bundle is built straight after the install");
   assert.ok(verified?.startsWith("name: Verify the bundle against its manifest\n"), "then verified");
   assert.match(uploaded ?? "", /^uses: actions\/upload-artifact@[0-9a-f]{40} # v4\.6\.2\n {8}with:\n {10}name: ninerr-release-evidence-\$\{\{ github\.sha \}\}\n/, "then uploaded");

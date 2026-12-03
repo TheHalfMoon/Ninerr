@@ -187,7 +187,7 @@ export function buildEngine(out) {
   const bin = readFileSync(join(ROOT, "bin", "ninerr.mjs"), "utf8").replace('"../packages/studio-host/src/index.ts"', '"@ninerr/studio-host"');
   if (!bin.includes('from "@ninerr/studio-host"')) fail("bin/ninerr.mjs no longer imports the studio host as the build expects");
   writeFileSync(join(out, "bin", "ninerr.mjs"), bin);
-  // The programmatic local SDK entrypoint (`import { ... } from "ninerr"` or `"ninerr/sdk"`).
+  // The programmatic local SDK entrypoint (`import { ... } from "@thehalfmoon/ninerr"` or `"@thehalfmoon/ninerr/sdk"`).
   writeFileSync(
     join(out, "sdk.mjs"),
     'export * from "@ninerr/studio-host/sdk";\n',
@@ -195,11 +195,15 @@ export function buildEngine(out) {
   for (const file of ["LICENSE", "THIRD_PARTY_NOTICES.md", "SECURITY.md", "README.md"]) cpSync(join(ROOT, file), join(out, file));
 
   const engine = {
-    name: "ninerr",
+    name: "@thehalfmoon/ninerr",
     version: product.version,
     description: "Ninerr Engine: an agent-first, local design intelligence engine, SDK, and headless MCP server.",
     license: product.license,
     type: "module",
+    publishConfig: { access: "public" },
+    repository: { type: "git", url: "git+https://github.com/TheHalfMoon/Ninerr.git" },
+    homepage: "https://github.com/TheHalfMoon/Ninerr#readme",
+    bugs: { url: "https://github.com/TheHalfMoon/Ninerr/issues" },
     main: "./sdk.mjs",
     exports: {
       ".": "./sdk.mjs",

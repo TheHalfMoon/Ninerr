@@ -4,7 +4,7 @@ Ninerr ships a local-first, zero-egress, Apache-2.0 JavaScript SDK alongside the
 
 ## Installation
 
-Install the Ninerr Engine package (or import directly from the built tarball):
+Install the `@thehalfmoon/ninerr` Engine package from npm (`npm install @thehalfmoon/ninerr`) or directly from a built tarball:
 
 ```js
 import {
@@ -24,7 +24,7 @@ import {
   verifyFunctionalInvariance,
   extractPatternsFromSource,
   createLocalReferencePack,
-} from "ninerr"; // or "ninerr/sdk"
+} from "@thehalfmoon/ninerr"; // or "@thehalfmoon/ninerr/sdk"
 ```
 
 ## Capabilities
@@ -67,7 +67,7 @@ import {
 ## Example: Plan, Critique, and Export Offline
 
 ```js
-import { createDocument, planDesignDirections, exportVue, extractPatternsFromSource } from "ninerr";
+import { createDocument, planDesignDirections, exportVue, extractPatternsFromSource } from "@thehalfmoon/ninerr";
 
 const plan = planDesignDirections({
   domain: "fintech",

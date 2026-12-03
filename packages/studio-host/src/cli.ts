@@ -1475,10 +1475,10 @@ export async function runCliCommand(command: string, args: string[], options: Cl
           snippet: `${JSON.stringify({ mcpServers: { ninerr: stdioEntry } }, null, 2)}\n`,
         },
         sdk: {
-          fileHint: "Node.js ESM (`ninerr` or `ninerr/sdk`)",
+          fileHint: "Node.js ESM (`@thehalfmoon/ninerr` or `@thehalfmoon/ninerr/sdk`)",
           format: "esm",
           snippet: [
-            'import { createDocument, exportHtml, planDesignDirections } from "ninerr/sdk";',
+            'import { createDocument, exportHtml, planDesignDirections } from "@thehalfmoon/ninerr/sdk";',
             'const plan = planDesignDirections({ domain: "enterprise-saas", productName: "Workspace" });',
             "// See docs/SDK.md for full zero-egress offline API.",
             "",

@@ -38,7 +38,7 @@ function productVersion(): string {
   for (let folder = new URL("./", import.meta.url), depth = 0; depth < 8; folder = new URL("../", folder), depth += 1) {
     try {
       const found = JSON.parse(readFileSync(new URL("package.json", folder), "utf8"));
-      if (found?.name === "ninerr" && typeof found.version === "string") return found.version;
+      if ((found?.name === "ninerr" || found?.name === "@thehalfmoon/ninerr") && typeof found.version === "string") return found.version;
     } catch {
       // No package.json here: look further up.
     }

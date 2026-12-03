@@ -14,7 +14,8 @@ export function verifyReleaseTag(tag, product, lockfile) {
   if (lockfile?.version !== version || lockfile?.packages?.[""]?.version !== version) {
     throw new Error("package-lock.json root version disagrees with package.json");
   }
-  if (tag !== `v${version}`) {
+  const escapedVersion = version.replace(/[.]/g, "\\.");
+  if (tag !== `v${version}` && !new RegExp(`^v${escapedVersion}-npm\\.[1-9]\\d*$`).test(tag)) {
     throw new Error(`release tag ${JSON.stringify(tag)} does not match package version v${version}`);
   }
   return version;

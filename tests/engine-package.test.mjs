@@ -40,8 +40,9 @@ function withBuild(callback) {
 }
 
 test("the engine package carries no TypeScript, every import in it resolves, and it names exact versions", () => withBuild((out, engine) => {
-  assert.equal(engine.name, "ninerr");
+  assert.equal(engine.name, "@thehalfmoon/ninerr");
   assert.equal(engine.version, product.version);
+  assert.deepEqual(engine.publishConfig, { access: "public" });
   assert.deepEqual(engine.bin, { ninerr: "bin/ninerr.mjs" });
   assert.ok(!engine.bundleDependencies.includes("@ninerr/desktop"), "the frozen desktop app is not in the engine");
   for (const excluded of ["@ninerr/studio-web", "@ninerr/agent-supervisor", "@ninerr/visual-git", "@ninerr/decision-router", "@ninerr/architecture", "@ninerr/delivery-governance"]) {
@@ -119,7 +120,7 @@ test("installed with npm, the engine checks out with `ninerr doctor`, and its ta
     // Installed as docs/MCP_CLIENTS.md says: no install scripts run.
     const installed = npm(["install", "-g", "--ignore-scripts", "--prefer-offline", "--no-audit", "--no-fund", "--prefix", prefix, tarball], ROOT);
     assert.equal(installed.status, 0, installed.stderr);
-    const home = process.platform === "win32" ? join(prefix, "node_modules", "ninerr") : join(prefix, "lib", "node_modules", "ninerr");
+    const home = process.platform === "win32" ? join(prefix, "node_modules", "@thehalfmoon", "ninerr") : join(prefix, "lib", "node_modules", "@thehalfmoon", "ninerr");
     assert.ok(existsSync(process.platform === "win32" ? join(prefix, "ninerr.cmd") : join(prefix, "bin", "ninerr")), "the ninerr command is installed");
     const doctor = spawnSync(process.execPath, [join(home, "bin", "ninerr.mjs"), "doctor", "--projects", projects], { encoding: "utf8" });
     assert.equal(doctor.status, 0, doctor.stdout + doctor.stderr);
@@ -134,14 +135,14 @@ test("installed with npm, the engine checks out with `ninerr doctor`, and its ta
     assert.equal(sdkProbe.status, 0, sdkProbe.stdout + sdkProbe.stderr);
     assert.deepEqual(JSON.parse(sdkProbe.stdout), { dirs: 3, policy: "observed-inspiration-only", vue: "function", inv: "function" });
 
-    // Local `npm install <tarball>` supports bare-specifier `import("ninerr")` and `import("ninerr/sdk")`.
+    // Local `npm install <tarball>` supports bare-specifier `import("@thehalfmoon/ninerr")` and `import("@thehalfmoon/ninerr/sdk")`.
     const consumer = realpathSync(mkdtempSync(join(tmpdir(), "ninerr-sdk-consumer-")));
     try {
       const localInstall = npm(["install", "--ignore-scripts", "--prefer-offline", "--no-audit", "--no-fund", tarball], consumer);
       assert.equal(localInstall.status, 0, localInstall.stderr);
       const bareProbe = spawnSync(
         process.execPath,
-        ["--input-type=module", "-e", 'import * as a from "ninerr"; import * as b from "ninerr/sdk"; console.log(JSON.stringify({ same: a.planDesignDirections === b.planDesignDirections, dirs: a.planDesignDirections({ domain: "fintech", productName: "Desk" }).directions.length, vue: typeof b.exportVue }));'],
+        ["--input-type=module", "-e", 'import * as a from "@thehalfmoon/ninerr"; import * as b from "@thehalfmoon/ninerr/sdk"; console.log(JSON.stringify({ same: a.planDesignDirections === b.planDesignDirections, dirs: a.planDesignDirections({ domain: "fintech", productName: "Desk" }).directions.length, vue: typeof b.exportVue }));'],
         { cwd: consumer, encoding: "utf8" },
       );
       assert.equal(bareProbe.status, 0, bareProbe.stdout + bareProbe.stderr);

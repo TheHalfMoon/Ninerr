@@ -11,10 +11,11 @@ test("the founder-selected first release is 0.1.0 and npm metadata agrees", () =
   assert.equal(lockfile.version, product.version);
   assert.equal(lockfile.packages[""].version, product.version);
   assert.equal(verifyReleaseTag("v0.1.0", product, lockfile), "0.1.0");
+  assert.equal(verifyReleaseTag("v0.1.0-npm.1", product, lockfile), "0.1.0");
 });
 
 test("tag preflight rejects mismatched versions and malformed tags", () => {
-  for (const tag of [undefined, "v1.0.0", "v0.1.1", "0.1.0", "v0.1.0-beta.1", "v0.1.0\n"]) {
+  for (const tag of [undefined, "v1.0.0", "v0.1.1", "0.1.0", "v0.1.0-beta.1", "v0.1.0-npm.0", "v0.1.0\n"]) {
     assert.throws(() => verifyReleaseTag(tag, product, lockfile));
   }
 });
