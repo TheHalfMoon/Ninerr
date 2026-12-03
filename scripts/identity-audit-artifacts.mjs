@@ -298,7 +298,7 @@ export async function runArtifactIdentityAudit({ tarball = null, engineDir = nul
         issues,
       };
     } finally {
-      if (cleanupEngine && targetEngine && existsSync(targetEngine)) rmSync(targetEngine, { recursive: true, force: true });
+      if (cleanupEngine && targetEngine && existsSync(targetEngine)) rmSync(targetEngine, { recursive: true, force: true, maxRetries: 5 });
       if (unpackWork && existsSync(unpackWork)) rmSync(unpackWork, { recursive: true, force: true, maxRetries: 5 });
     }
   } finally {

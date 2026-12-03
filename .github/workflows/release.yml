@@ -81,6 +81,7 @@ jobs:
           set -euo pipefail
           tarballs=(dist/thehalfmoon-ninerr-*.tgz)
           test "${#tarballs[@]}" -eq 1
+          test -f "${tarballs[0]}"
           node scripts/identity-audit-artifacts.mjs --tarball "${tarballs[0]}"
       # The full gate includes the desktop shell's tests, set up exactly as in CI.
       - name: Cache the pinned Electron archive

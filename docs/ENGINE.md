@@ -27,7 +27,7 @@ node scripts/build-engine.mjs --pack
 npm install -g --ignore-scripts dist/thehalfmoon-ninerr-0.1.0.tgz
 ```
 
-The build writes the engine as an ordinary npm package (`dist/engine`) and its tarball. Each of Ninerr's own packages is bundled in it as plain JavaScript, and its four third-party packages are pinned to the lockfile's versions. Building the same commit again gives the same tarball, byte for byte.
+The build writes the engine as an ordinary npm package (`dist/engine`) and its tarball. Each of Ninerr's own packages is bundled in it as plain JavaScript, and its three third-party packages are pinned to the lockfile's versions. Building the same commit again gives the same tarball, byte for byte.
 
 `--ignore-scripts` means no package's install script runs. Ninerr needs none: the one native module it uses on Windows, koffi, ships its prebuilt binaries.
 

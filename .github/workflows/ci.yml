@@ -58,6 +58,7 @@ jobs:
           node scripts/build-engine.mjs --out dist/engine --pack
           tarballs=(dist/thehalfmoon-ninerr-*.tgz)
           test "${#tarballs[@]}" -eq 1
+          test -f "${tarballs[0]}"
           node scripts/identity-audit-artifacts.mjs --tarball "${tarballs[0]}"
           rm -rf dist
       - name: Annotate gate-13 information (#275)
@@ -137,6 +138,7 @@ jobs:
           node scripts/build-engine.mjs --out dist/engine --pack
           tarballs=(dist/thehalfmoon-ninerr-*.tgz)
           test "${#tarballs[@]}" -eq 1
+          test -f "${tarballs[0]}"
           node scripts/identity-audit-artifacts.mjs --tarball "${tarballs[0]}"
           rm -rf dist
       - name: Annotate gate-13 information (#275)
