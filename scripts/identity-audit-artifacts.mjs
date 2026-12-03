@@ -12,12 +12,16 @@
 //   node scripts/identity-audit-artifacts.mjs [--tarball <tgz>] [--engine <dir>]
 
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, relative, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { dirname, join, relative, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
-const ROOT = resolve(new URL("../", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/u, "$1"));
+const SCRIPT_PATH = fileURLToPath(import.meta.url);
+const ROOT = resolve(dirname(SCRIPT_PATH), "..");
+const TAR_BIN = process.platform === "win32"
+  ? join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe")
+  : "tar";
 const FORBIDDEN_RE = /\b(?:impeccable|tasteskill|taste[\s_-]?skill|algorithmic[\s_-]?art|superdesign|ui[\s_-]?ux[\s_-]?pro[\s_-]?max|pbakaus|lilac|firstmate|no-mistakes|\bdoop\b|classifier[.-]dev|jev_search|unreal[\s-]?(?:agent|labs)|website-downloader|appllama|design-resources|firecrawl|ui-tars)\b/giu;
 const ASTRYX_RE = /\bastryx\b|@astryxdesign\//giu;
 const PAPER_RE = /\bpaper(?:\.design|design)\b|paper-snapshot|paper-public/giu;
@@ -92,7 +96,13 @@ async function auditMcpServer(engineDir, projectsDir) {
       const line = buffer.slice(0, nl).trim();
       buffer = buffer.slice(nl + 1);
       if (!line) continue;
-      const msg = JSON.parse(line);
+      let msg;
+      try {
+        msg = JSON.parse(line);
+      } catch (err) {
+        issues.push(`mcp/stdout: invalid JSON-RPC line: ${String(err)}`);
+        continue;
+      }
       if (msg.id !== undefined && pending.has(msg.id)) {
         const { resolve: res } = pending.get(msg.id);
         pending.delete(msg.id);
@@ -142,7 +152,14 @@ async function auditMcpServer(engineDir, projectsDir) {
     issues.push(...scanText("mcp/search_components(catalog)", JSON.stringify(catalogPayload, null, 2), { allowAstryx: true }));
     return { issues, toolCount: tools.length, defaultComponentSource: searchPayload?.sources?.[0]?.id ?? null };
   } finally {
-    child.kill();
+    try { child.stdin.end(); } catch {}
+    if (child.exitCode === null && child.signalCode === null) {
+      await new Promise((done) => {
+        const timer = setTimeout(() => { try { child.kill(); } catch {} done(); }, 2_000);
+        child.once("close", () => { clearTimeout(timer); done(); });
+        try { child.kill(); } catch {}
+      });
+    }
   }
 }
 
@@ -155,7 +172,7 @@ export async function runArtifactIdentityAudit({ tarball = null, engineDir = nul
     if (tarball) {
       const unpackDir = unpackWork;
       mkdirSync(unpackDir, { recursive: true });
-      execFileSync("tar", ["-xzf", resolve(tarball), "-C", unpackDir], { encoding: "utf8" });
+      execFileSync(TAR_BIN, ["-xzf", resolve(tarball), "-C", unpackDir], { encoding: "utf8" });
       targetEngine = join(unpackDir, "package");
     } else if (!targetEngine) {
       const builtOut = join(ROOT, "dist", `audit-engine-${process.pid}`);
@@ -289,13 +306,18 @@ export async function runArtifactIdentityAudit({ tarball = null, engineDir = nul
   }
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === resolve(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/u, "$1"))) {
+if (process.argv[1] && realpathSync(resolve(process.argv[1])) === realpathSync(SCRIPT_PATH)) {
   const args = process.argv.slice(2);
-  const tbIdx = args.indexOf("--tarball");
-  const enIdx = args.indexOf("--engine");
+  const flagValue = (flag) => {
+    const idx = args.indexOf(flag);
+    if (idx < 0) return null;
+    const val = args[idx + 1];
+    if (!val || val.startsWith("--")) throw new Error(`${flag} requires a path value`);
+    return val;
+  };
   const report = await runArtifactIdentityAudit({
-    tarball: tbIdx >= 0 ? args[tbIdx + 1] : null,
-    engineDir: enIdx >= 0 ? args[enIdx + 1] : null,
+    tarball: flagValue("--tarball"),
+    engineDir: flagValue("--engine"),
   });
   process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
   if (report.UNAUTHORIZED_DONOR_BRANDING !== 0) process.exitCode = 1;

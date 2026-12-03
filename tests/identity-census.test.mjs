@@ -255,4 +255,22 @@ test("built engine runtime, CLI, MCP, SDK, exports, and UI pass artifact identit
   assert.equal(report.mcpDefaultComponentSource, "ninerr");
   assert.equal(report.skillsCount, 22);
   assert.deepEqual(report.thirdPartyDependencies, ["@babel/parser", "koffi", "parse5"]);
+
+  const repoRoot = fileURLToPath(new URL("../", import.meta.url));
+  const packRoot = join(repoRoot, "dist", `identity-tarball-${process.pid}`);
+  try {
+    const engineOut = join(packRoot, "engine");
+    const packed = execFileSync(process.execPath, [join(repoRoot, "scripts", "build-engine.mjs"), "--out", engineOut, "--pack"], {
+      cwd: repoRoot,
+      encoding: "utf8",
+    });
+    const match = /packed (.+?\.tgz) \(/u.exec(packed);
+    assert.ok(match, `expected packed tarball path in output: ${packed}`);
+    const tarballReport = await runArtifactIdentityAudit({ tarball: match[1] });
+    assert.deepEqual(tarballReport.issues, []);
+    assert.equal(tarballReport.UNAUTHORIZED_DONOR_BRANDING, 0);
+    assert.equal(tarballReport.mcpDefaultComponentSource, "ninerr");
+  } finally {
+    rmSync(packRoot, { recursive: true, force: true });
+  }
 });

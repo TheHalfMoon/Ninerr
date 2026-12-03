@@ -5,7 +5,7 @@ import { MCPAuthorizationError, MCPContractError, assertMCPToolSurface, classify
 import { TOKEN_NAME, TOKEN_TYPES, tokenReferences, addMode, briefProblem, compileTokens, deleteToken, designSystemOf, designSystemProblem, isCodePart, newDesignSystemProps, renameToken, setBreakpoints, setToken, textLayerOf, tokenUses } from "@ninerr/document-model";
 import { planElement, styleDeclarationProblem } from "@ninerr/renderer";
 import { LAYOUT_MODES, componentsFor, componentsOf, createComponent, detachInstance, drawsComponent, insertInstance, instanceLayers, overrideFor, resetInstance, setInstanceOverride, setLayout } from "@ninerr/canvas";
-import { CATALOG_RECORD_SOURCE, NINERR_COMPONENT_CATEGORIES, RECORD_SOURCES, UI_COMPONENT_SOURCES, buildComponentOperations, getNinerrComponent, hasComponentRecords, loadComponentRecords, searchComponents, searchNinerrComponents } from "@ninerr/component-sources";
+import { NINERR_COMPONENT_CATEGORIES, RECORD_SOURCES, UI_COMPONENT_SOURCES, buildComponentOperations, getNinerrComponent, hasComponentRecords, loadComponentRecords, resolveRecordSourceId, searchComponents, searchNinerrComponents } from "@ninerr/component-sources";
 import { ARCHETYPE_IDS, DOMAIN_ARCHETYPES, MOTION_PRESETS, MOTION_PRESET_IDS, MOTION_TOKENS, compileMotionReact, compileMotionStylesheet, evaluateMotionFrequency, evaluateTaste, getDomainArchetype, getSkill, lintMotionCss, listSkills, planDesignDirections, renderSkillMarkdown } from "@ninerr/design-intelligence";
 import { STANDARD_VIEWPORTS, buildCritiqueReport, diffPngBuffers, discoverBrowser, improveDesignInMemory, renderAndInspect } from "@ninerr/vision";
 import { exportAstro, exportHtml, exportJsx, exportSvelte, exportTailwind, exportVue, importJsx } from "./code.ts";
@@ -1064,7 +1064,7 @@ const TOOLS: Tool[] = [
       }
       if (!hasComponentRecords(requestedSource)) throw new ToolError(`source is one of ninerr, ${RECORD_SOURCES.join(", ")}`);
       const snapshot: any = await loadComponentRecords(requestedSource);
-      const sourceId = requestedSource === CATALOG_RECORD_SOURCE ? CATALOG_RECORD_SOURCE : requestedSource;
+      const sourceId = resolveRecordSourceId(requestedSource) ?? requestedSource;
       const all = snapshot.components;
       const found = searchComponents(all, { query: typeof args.query === "string" ? args.query : "", category: typeof args.category === "string" ? args.category : null, limit });
       return {

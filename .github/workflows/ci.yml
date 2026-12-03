@@ -56,7 +56,9 @@ jobs:
         run: |
           set -euo pipefail
           node scripts/build-engine.mjs --out dist/engine --pack
-          node scripts/identity-audit-artifacts.mjs --tarball dist/thehalfmoon-ninerr-0.1.0.tgz
+          tarballs=(dist/thehalfmoon-ninerr-*.tgz)
+          test "${#tarballs[@]}" -eq 1
+          node scripts/identity-audit-artifacts.mjs --tarball "${tarballs[0]}"
           rm -rf dist
       - name: Annotate gate-13 information (#275)
         if: always()
@@ -133,7 +135,9 @@ jobs:
         run: |
           set -euo pipefail
           node scripts/build-engine.mjs --out dist/engine --pack
-          node scripts/identity-audit-artifacts.mjs --tarball dist/thehalfmoon-ninerr-0.1.0.tgz
+          tarballs=(dist/thehalfmoon-ninerr-*.tgz)
+          test "${#tarballs[@]}" -eq 1
+          node scripts/identity-audit-artifacts.mjs --tarball "${tarballs[0]}"
           rm -rf dist
       - name: Annotate gate-13 information (#275)
         if: always()

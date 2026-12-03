@@ -10,7 +10,7 @@ import { applyCommittedTransaction } from "/packages/history/src/index.mjs";
 import { isCodePart, textLayerOf } from "/packages/document-model/src/index.mjs";
 import { HostError, connect, forgetToken } from "/packages/studio-web/src/client.mjs";
 import { UI_COMPONENT_SOURCE_GROUPS, searchUiComponentSources } from "/packages/component-sources/src/catalog.mjs";
-import { RECORD_SOURCES, hasComponentRecords, loadComponentRecords, searchComponents } from "/packages/component-sources/src/records.mjs";
+import { hasComponentRecords, loadComponentRecords, searchComponents } from "/packages/component-sources/src/records.mjs";
 import { TOKEN_TYPES } from "/packages/document-model/src/schema-v2.mjs";
 import { addMode, addToken, createDesignSystem, deleteToken, designSystemOf, renameToken, setToken, tokenUses } from "/packages/document-model/src/tokens.mjs";
 import { componentsFor, componentsOf, createComponent, detachInstance, insertInstance, instanceLayers, overrideFor, parseDeclarations, resetInstance, setInstanceOverride } from "/packages/canvas/src/components.mjs";
@@ -1048,7 +1048,7 @@ function openComponentSourcesDialog() {
         field("Official website", source.website),
         field("Source or documentation", source.source),
         field("Setup example (run only in a compatible, reviewed React project)", source.install),
-        ...(RECORD_SOURCES.includes(source.id) || hasComponentRecords(source.id) ? [sourceComponentsSection(source)] : []),
+        ...(hasComponentRecords(source.id) ? [sourceComponentsSection(source)] : []),
       );
     };
     const search = () => {
