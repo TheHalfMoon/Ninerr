@@ -16,7 +16,13 @@
     "design-resources": "design-resources",
     "firecrawl": "firecrawl",
     "impeccable": "impeccable",
-    "ui-tars": "ui-tars"
+    "ui-tars": "ui-tars",
+    "astryx": "astryx",
+    "tasteskill": "taste[\\s_-]?skill",
+    "algorithmic-art": "algorithmic[\\s_-]?art",
+    "superdesign": "superdesign",
+    "ui-ux-pro-max": "ui[\\s_-]?ux[\\s_-]?pro[\\s_-]?max",
+    "pbakaus": "pbakaus"
   },
   "categories": {
     "ACTIVE_PRODUCT_IDENTITY": "Product-facing name or copy; changes to Ninerr.",
@@ -86,8 +92,8 @@
     {
       "id": "third-party-notices",
       "category": "THIRD_PARTY_INDEPENDENT_OBLIGATION",
-      "path": "^(THIRD_PARTY_NOTICES\\.md|docs/provenance/LICENSE_REGISTER\\.json|scripts/license-policy\\.json|docs/provenance/ELECTRON_LICENSE\\.txt)$",
-      "reason": "THIRD_PARTY_NOTICES.md, the license register, the license policy and Electron's license name the sources and obligations Ninerr keeps (N0-G7). They name Ninerr itself as Ninerr.",
+      "path": "^(THIRD_PARTY_NOTICES\\.md|docs/provenance/(LICENSE_REGISTER\\.json|ASTRYX_SOURCE_AUDIT\\.md|ASTRYX_LICENSE\\.txt|ELECTRON_LICENSE\\.txt)|scripts/license-policy\\.json)$",
+      "reason": "THIRD_PARTY_NOTICES.md, the license register, license policy, and copied third-party license/audit files name the sources and obligations Ninerr keeps (N0-G7). They name Ninerr itself as Ninerr.",
       "terms": [
         "firstmate",
         "no-mistakes",
@@ -102,7 +108,9 @@
         "firecrawl",
         "impeccable",
         "ui-tars",
-        "paper"
+        "paper",
+        "astryx",
+        "pbakaus"
       ]
     },
     {
@@ -110,9 +118,10 @@
       "category": "THIRD_PARTY_INDEPENDENT_OBLIGATION",
       "path": "^(package-lock\\.json|packages/design-assurance/package\\.json|packages/design-assurance/src/index\\.mjs|tests/design-assurance\\.test\\.mjs)$",
       "terms": [
-        "impeccable"
+        "impeccable",
+        "pbakaus"
       ],
-      "reason": "Impeccable is an independently licensed (Apache-2.0) runtime dependency invoked as a separate process."
+      "reason": "Impeccable is an independently licensed (Apache-2.0) repo-only test/adapter dependency invoked in a subprocess and excluded from the @thehalfmoon/ninerr engine package."
     },
     {
       "id": "independent-runtime-docling",
@@ -136,11 +145,12 @@
     {
       "id": "provenance-history",
       "category": "IMMUTABLE_HISTORICAL_FACT",
-      "path": "^(docs/provenance/AUTHORIZED_DONOR_EXPANSION_2026-10-03\\.md|docs/provenance/PAPER_AUTHORIZATION\\.md|docs/provenance/RETIRED_PAPER_RECORDS\\.md)$",
+      "path": "^(docs/provenance/AUTHORIZED_DONOR_EXPANSION_2026-10-03\\.md|docs/provenance/FOUNDER_DECISION_2026-11-10_JEV_GENERATED_DATA\\.md|docs/provenance/FOUNDER_DECISIONS_PENDING_2026-11-13\\.md|docs/provenance/FOUNDER_DIRECTIVE_2026-11-13_COMPLETE_PRODUCT\\.md|docs/provenance/PAPER_AUTHORIZATION\\.md|docs/provenance/RETIRED_PAPER_RECORDS\\.md)$",
       "terms": [
-        "lilac"
+        "lilac",
+        "astryx"
       ],
-      "reason": "The owner's authorization records name the project as it was when they were made."
+      "reason": "The owner's authorization and decision records preserve exact historical terminology."
     },
     {
       "id": "donor-provenance-records",
@@ -160,6 +170,7 @@
         "design-resources",
         "firecrawl",
         "impeccable",
+        "pbakaus",
         "ui-tars",
         "paper"
       ]
@@ -340,6 +351,7 @@
         "design-resources",
         "firecrawl",
         "impeccable",
+        "pbakaus",
         "ui-tars",
         "paper"
       ],
@@ -348,20 +360,59 @@
     {
       "id": "independent-runtime-tests",
       "category": "THIRD_PARTY_INDEPENDENT_OBLIGATION",
-      "path": "^tests/(browser-proxy|release-bundle|sandbox-network|sbom)\\.test\\.mjs$|^tests/support/argv-echo\\.mjs$",
+      "path": "^tests/(browser-proxy|engine-package|release-bundle|sandbox-network|sbom)\\.test\\.mjs$|^tests/support/argv-echo\\.mjs$",
       "terms": [
-        "impeccable"
+        "impeccable",
+        "astryx"
       ],
-      "reason": "Tests of the independently licensed runtimes Ninerr invokes (Impeccable's scanner and browser wrapper, its package in the SBOM and bundle)."
+      "reason": "Tests verifying the standalone runtime exclusion/separation of third-party runtimes and release-bundle integrity."
+    },
+    {
+      "id": "build-engine-license-copy",
+      "category": "THIRD_PARTY_INDEPENDENT_OBLIGATION",
+      "path": "^scripts/build-engine\\.mjs$",
+      "terms": [
+        "astryx"
+      ],
+      "line": "^\\s*cpSync\\(join\\(ROOT, \"docs\", \"provenance\", \"ASTRYX_LICENSE\\.txt\"\\), join\\(out, \"THIRD_PARTY_LICENSES\", \"META_MIT\\.txt\"\\)\\);\\s*$",
+      "reason": "Copies Meta's verbatim MIT license text into the package legal folder without shipping donor-named files inside node_modules."
+    },
+    {
+      "id": "legacy-astryx-fixtures",
+      "category": "THIRD_PARTY_INDEPENDENT_OBLIGATION",
+      "path": "^(tests/fixtures/astryx/.+|tests/(astryx-[a-z-]+|component-sources|ui-component-sources|component-import|component-import-editor|generated-records|license-register|mcp-design-tools|token-css|design-tokens-editor|editor-accessibility)\\.test\\.mjs)$",
+      "terms": [
+        "astryx"
+      ],
+      "reason": "MIT test fixtures and compatibility regression tests verifying CSS token/component import interoperability."
     },
     {
       "id": "third-party-component-records",
       "category": "THIRD_PARTY_INDEPENDENT_OBLIGATION",
-      "path": "^packages/component-sources/src/astryx-records\\.mjs$",
+      "path": "^(packages/component-sources/src/catalog-records\\.mjs|scripts/component-sources/astryx-snapshot\\.mjs)$",
       "terms": [
-        "paper"
+        "paper",
+        "astryx"
       ],
-      "reason": "Meta Astryx's own component documentation (MIT), recorded as generated: there 'paper' is the common word, a synonym of card, not a donor."
+      "reason": "Pinned MIT-licensed external component metadata (Meta Platforms, Inc.) stored under Ninerr's neutral catalog-records filename and snapshot generator, where 'paper' also appears in UI card descriptions."
+    },
+    {
+      "id": "external-react-interoperability",
+      "category": "THIRD_PARTY_INDEPENDENT_OBLIGATION",
+      "path": "^(packages/component-sources/src/(catalog|index|records)\\.mjs|packages/studio-host/src/component-import\\.ts|packages/studio-host/src/redesign\\.ts|docs/UI_COMPONENT_SOURCES\\.md|AGENTS\\.md)$",
+      "terms": [
+        "astryx"
+      ],
+      "reason": "Optional user-selected external React compatibility (StyleX/registry import primitive-family checks and compatibility documentation)."
+    },
+    {
+      "id": "historical-delivery-ledgers",
+      "category": "IMMUTABLE_HISTORICAL_FACT",
+      "path": "^docs/(CAPABILITY_MATRIX|CURRENT|COMPLETION_LEDGER)\\.md$",
+      "terms": [
+        "astryx"
+      ],
+      "reason": "Historical PR summary tables and delivery ledger entries recording past milestones."
     },
     {
       "id": "tests",

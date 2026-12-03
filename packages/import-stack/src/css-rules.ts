@@ -303,7 +303,7 @@ function selectors(prelude: string): string[] {
 // frame itself.
 const PAGE_ROOT = /^(\s*)(?:(?:html|:root)(?:\s*>\s*|\s+)body|html|:root|body)(?=$|[\s>+~.#[:,])/iu;
 // The same inside a leading :where() or :is() that names only the page, as CSS resets write it
-// (Astryx's :where(html) { line-height: 1.5 }), followed or not by body. :where() stays at no
+// (:where(html) { line-height: 1.5 }), followed or not by body. :where() stays at no
 // specificity; :is(:scope) counts as a class, as :scope does for a bare html.
 const PAGE_ROOT_GROUP = /^(\s*):(where|is)\(\s*(?:html|:root|body)(?:\s*,\s*(?:html|:root|body))*\s*\)(?:(?:\s*>\s*|\s+)body)?(?=$|[\s>+~.#[:,])/iu;
 

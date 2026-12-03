@@ -6,7 +6,7 @@
 //   git clone https://github.com/meta/astryx.git <dir> && git -C <dir> checkout <ASTRYX_COMMIT>
 //   node scripts/component-sources/astryx-snapshot.mjs <dir>
 //
-// It writes packages/component-sources/src/astryx-records.mjs; tests/astryx-source.test.mjs checks it.
+// It writes packages/component-sources/src/catalog-records.mjs; tests/astryx-source.test.mjs checks it.
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
@@ -17,7 +17,7 @@ import { parse } from "@babel/parser";
 import { ASTRYX } from "../../packages/component-sources/src/records.mjs";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
-const OUT = join(ROOT, "packages/component-sources/src/astryx-records.mjs");
+const OUT = join(ROOT, "packages/component-sources/src/catalog-records.mjs");
 const checkout = process.argv[2];
 if (!checkout) throw new Error("usage: node scripts/component-sources/astryx-snapshot.mjs <astryx checkout>");
 // Use a fresh clone: git honours the checkout's own .git/config.

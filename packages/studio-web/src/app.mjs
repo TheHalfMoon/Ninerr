@@ -10,7 +10,7 @@ import { applyCommittedTransaction } from "/packages/history/src/index.mjs";
 import { isCodePart, textLayerOf } from "/packages/document-model/src/index.mjs";
 import { HostError, connect, forgetToken } from "/packages/studio-web/src/client.mjs";
 import { UI_COMPONENT_SOURCE_GROUPS, searchUiComponentSources } from "/packages/component-sources/src/catalog.mjs";
-import { RECORD_SOURCES, loadComponentRecords, searchComponents } from "/packages/component-sources/src/records.mjs";
+import { hasComponentRecords, loadComponentRecords, searchComponents } from "/packages/component-sources/src/records.mjs";
 import { TOKEN_TYPES } from "/packages/document-model/src/schema-v2.mjs";
 import { addMode, addToken, createDesignSystem, deleteToken, designSystemOf, renameToken, setToken, tokenUses } from "/packages/document-model/src/tokens.mjs";
 import { componentsFor, componentsOf, createComponent, detachInstance, insertInstance, instanceLayers, overrideFor, parseDeclarations, resetInstance, setInstanceOverride } from "/packages/canvas/src/components.mjs";
@@ -691,7 +691,7 @@ function openTokensDialog() {
   });
 }
 
-// Tokens from a CSS file the person chooses, such as Astryx's astryx.css or a theme's theme.css:
+// Tokens from a CSS file the person chooses, such as a system stylesheet or theme CSS:
 // its :root custom properties, light and dark, reviewed first, then added as one change. Values
 // Ninerr has no token type for are listed and stay the library's own CSS.
 const TOKENS_LISTED = 500;
@@ -743,7 +743,7 @@ function tokenCssSection() {
     });
     planView.replaceChildren(
       // Only the summary is announced; the lists are there to read.
-      el("p", { id: "token-css-summary", role: "status" }, `${plan.source === "astryx" ? "Astryx tokens" : "Tokens"} from ${plan.fileName ?? "the file"}: ${summary || "none"}.${plan.problem ? ` They cannot be added: ${plan.problem}` : ""}`),
+      el("p", { id: "token-css-summary", role: "status" }, `Tokens from ${plan.fileName ?? "the file"}: ${summary || "none"}.${plan.problem ? ` They cannot be added: ${plan.problem}` : ""}`),
       el("ul", { id: "token-css-tokens" }, ...plan.tokens.slice(0, TOKENS_LISTED).map((token) => el("li", {}, `${token.name} (${token.type}): ${token.status}${token.reason ? ` — ${token.reason}` : ""}`))),
       ...(plan.tokens.length > TOKENS_LISTED ? [el("p", { id: "token-css-more" }, `And ${plan.tokens.length - TOKENS_LISTED} more.`)] : []),
       ...(plan.kept.length === 0 ? [] : [
@@ -1048,7 +1048,7 @@ function openComponentSourcesDialog() {
         field("Official website", source.website),
         field("Source or documentation", source.source),
         field("Setup example (run only in a compatible, reviewed React project)", source.install),
-        ...(RECORD_SOURCES.includes(source.id) ? [sourceComponentsSection(source)] : []),
+        ...(hasComponentRecords(source.id) ? [sourceComponentsSection(source)] : []),
       );
     };
     const search = () => {
@@ -1063,7 +1063,7 @@ function openComponentSourcesDialog() {
     group.addEventListener("change", search);
     search();
     return [
-      el("p", {}, "Curated React component sources. This catalog works offline: nothing is installed or fetched. Records of Astryx's components, at a pinned commit, come with Ninerr."),
+      el("p", {}, "Ninerr includes 48 native editable components and 189 offline component reference records. Optional external React registries are listed below for user-selected codebase imports; nothing is fetched or installed automatically."),
       el("label", { for: "component-source-query" }, "Find source", query),
       el("label", { for: "component-source-group" }, "Category", group),
       count, results, detail,
@@ -1073,7 +1073,7 @@ function openComponentSourcesDialog() {
   });
 }
 
-// The components of a source Ninerr has records for (Astryx): found by name or purpose, each with
+// Integrated offline component reference records: found by name or purpose, each with
 // its props, variants, accessibility notes, limitations and where its record came from. The
 // records are local and pinned; they load when the section opens.
 const RECORDS_SHOWN = 50;
@@ -1238,7 +1238,7 @@ function componentImportSection(close) {
     });
   });
   section.append(
-    el("p", {}, "Choose a registry item (shadcn registry JSON) you saved from a source whose license allows it. Ninerr shows every file it would create in your connected codebase before writing, and never replaces a file."),
+    el("p", {}, "Choose a component registry item JSON file you saved from a source whose license allows it. Ninerr shows every file it would create in your connected codebase before writing, and never replaces a file."),
     el("label", { for: "component-item-file" }, "Item file", file),
     el("label", { for: "component-item-text" }, "Item JSON", text),
     el("label", { for: "component-item-url" }, "Came from", url),

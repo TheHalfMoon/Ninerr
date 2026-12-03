@@ -1,4 +1,4 @@
-// Ninerr Intelligence: structured product briefs, nine domain archetypes, and
+// Ninerr Intelligence: structured product briefs, ten domain archetypes, and
 // deterministic multi-direction aesthetic planning.
 
 import { briefProblem } from "@ninerr/document-model";

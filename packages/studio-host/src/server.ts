@@ -435,7 +435,7 @@ export async function startStudioHost(options: StudioHostOptions): Promise<Studi
         return { ...applied, tokenError: error instanceof Error ? error.message : String(error) };
       }
     },
-    // Design tokens from a CSS file the person chose (Astryx's, or any :root custom properties):
+    // Design tokens from a CSS file the person chose (a system stylesheet, or any :root custom properties):
     // a plan first, then exactly that plan as one transaction.
     "POST /api/tokens/css/plan": (body) => planTokenCss(requireSession().document, body).plan,
     // The design system against a stylesheet in the connected codebase (#79): read, never changed.

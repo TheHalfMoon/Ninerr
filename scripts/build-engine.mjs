@@ -23,10 +23,24 @@ const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 // and workspace dependencies) are bundled into the headless engine package; the frozen desktop
 // app, browser studio-web UI, and unreferenced research/governance packages stay out.
 const LEFT_OUT = new Set(["desktop", "studio-web"]);
+// Files excluded from the bundled headless engine: design-assurance ships only its Ninerr-owned
+// WCAG accessibility module (`./accessibility`), keeping optional legacy scanner adapters out.
+const EXCLUDED_PACKAGE_FILES = Object.freeze({
+  "design-assurance": new Set(["src/index.mjs", "src/browser-proxy.mjs"]),
+});
 const RELATIVE_TS = /((?:from|import)\s*\(?\s*)(["'])(\.{1,2}\/[^"'\n]+?)\.ts\2/gu;
 const WORKSPACE_SPECIFIER = /^@ninerr\/([a-z][a-z0-9-]*)(?:\/|$)/u;
 const ENTRY_PACKAGE_SPECIFIER = /^\.\.\/packages\/([a-z][a-z0-9-]*)\//u;
 const AST_SKIP_KEYS = new Set(["loc", "start", "end", "extra", "leadingComments", "trailingComments", "innerComments", "tokens", "comments"]);
+
+function npmPackageName(specifier) {
+  if (specifier.startsWith(".") || specifier.startsWith("node:") || specifier.startsWith("@ninerr/")) return null;
+  if (specifier.startsWith("@")) {
+    const parts = specifier.split("/");
+    return parts.length >= 2 ? `${parts[0]}/${parts[1]}` : specifier;
+  }
+  return specifier.split("/")[0];
+}
 
 function stringSpecifier(node) {
   if (!node) return null;
@@ -53,7 +67,7 @@ export function moduleSpecifiersIn(source) {
       const value = stringSpecifier(node.source);
       if (value !== null) specifiers.add(value);
     } else if (node.type === "CallExpression") {
-      if (node.callee?.type === "Import" || (node.callee?.type === "Identifier" && node.callee.name === "require")) {
+      if (node.callee?.type === "Import" || (node.callee?.type === "Identifier" && node.callee.name === "require") || (node.callee?.type === "CallExpression" && node.callee.callee?.type === "Identifier" && node.callee.callee.name === "createRequire")) {
         const value = stringSpecifier(node.arguments?.[0]);
         if (value !== null) specifiers.add(value);
       }
@@ -108,6 +122,7 @@ export function engineReachablePackages(entry = join(ROOT, "bin", "ninerr.mjs"))
       if (dep.startsWith("@ninerr/")) enqueue(dep.slice("@ninerr/".length));
     }
     for (const rel of filesUnder(pkgDir)) {
+      if (EXCLUDED_PACKAGE_FILES[name]?.has(rel)) continue;
       if (!/\.(?:mjs|js|cjs|ts)$/u.test(rel)) continue;
       const text = readFileSync(join(pkgDir, rel), "utf8");
       for (const imported of workspaceImportsIn(text)) enqueue(imported);
@@ -154,16 +169,26 @@ export function buildEngine(out) {
     const source = join(ROOT, "packages", name);
     const manifest = JSON.parse(readFileSync(join(source, "package.json"), "utf8"));
     const target = join(out, "node_modules", "@ninerr", name);
+    const usedExternal = new Set();
     for (const path of filesUnder(source)) {
       const from = join(source, path);
-      if (path === "package.json") continue;
+      if (path === "package.json" || EXCLUDED_PACKAGE_FILES[name]?.has(path)) continue;
       if (path.endsWith(".ts")) {
         const js = retarget(stripTypeScriptTypes(readFileSync(from, "utf8"), { mode: "strip" }));
+        for (const spec of moduleSpecifiersIn(js)) {
+          const pkg = npmPackageName(spec);
+          if (pkg !== null) usedExternal.add(pkg);
+        }
         mkdirSync(dirname(join(target, path)), { recursive: true });
         writeFileSync(join(target, path.replace(/\.ts$/u, ".js")), js);
       } else if (path.endsWith(".mjs") || path.endsWith(".js")) {
+        const rewritten = retarget(readFileSync(from, "utf8"));
+        for (const spec of moduleSpecifiersIn(rewritten)) {
+          const pkg = npmPackageName(spec);
+          if (pkg !== null) usedExternal.add(pkg);
+        }
         mkdirSync(dirname(join(target, path)), { recursive: true });
-        writeFileSync(join(target, path), retarget(readFileSync(from, "utf8")));
+        writeFileSync(join(target, path), rewritten);
       } else {
         mkdirSync(dirname(join(target, path)), { recursive: true });
         cpSync(from, join(target, path));
@@ -173,10 +198,11 @@ export function buildEngine(out) {
     // A bundled package declares no dependencies: npm would take its third-party ones as bundled
     // too and install none. They are the engine's own dependencies, which Node.js finds from here.
     const { devDependencies: _dev, scripts: _scripts, dependencies: _dependencies, ...kept } = manifest;
-    writeFileSync(join(target, "package.json"), `${JSON.stringify({ ...kept, ...(kept.main ? { main: toJs(kept.main) } : {}), ...(kept.exports ? { exports: toJs(kept.exports) } : {}) }, null, 2)}\n`);
+    const rawExports = name === "design-assurance" ? "./src/accessibility.mjs" : kept.exports;
+    writeFileSync(join(target, "package.json"), `${JSON.stringify({ ...kept, ...(kept.main ? { main: toJs(kept.main) } : {}), ...(rawExports ? { exports: toJs(rawExports) } : {}) }, null, 2)}\n`);
     bundled.push(manifest.name);
     for (const dependency of Object.keys(manifest.dependencies ?? {})) {
-      if (dependency.startsWith("@ninerr/")) continue;
+      if (dependency.startsWith("@ninerr/") || !usedExternal.has(dependency)) continue;
       const locked = lock.packages[`node_modules/${dependency}`]?.version;
       if (typeof locked !== "string") fail(`${dependency} is not in package-lock.json`);
       external.set(dependency, locked);
@@ -193,6 +219,8 @@ export function buildEngine(out) {
     'export * from "@ninerr/studio-host/sdk";\n',
   );
   for (const file of ["LICENSE", "THIRD_PARTY_NOTICES.md", "SECURITY.md", "README.md"]) cpSync(join(ROOT, file), join(out, file));
+  mkdirSync(join(out, "THIRD_PARTY_LICENSES"), { recursive: true });
+  cpSync(join(ROOT, "docs", "provenance", "ASTRYX_LICENSE.txt"), join(out, "THIRD_PARTY_LICENSES", "META_MIT.txt"));
 
   const engine = {
     name: "@thehalfmoon/ninerr",

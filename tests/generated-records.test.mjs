@@ -51,7 +51,7 @@ test("an unpinned file, code beside the data, a default export that is not JSON,
 test("the repository's own records pass, and npm run check runs the check", () => {
   const run = spawnSync(process.execPath, [SCRIPT], { encoding: "utf8" });
   assert.equal(run.status, 0, run.stderr);
-  assert.match(run.stdout, /^packages\/component-sources\/src\/astryx-records\.mjs bytes=\d+ sha256=[0-9a-f]{64} source=astryx commit=2309691dba9533635259113316a2cb14ec832933 components=\d+$/mu);
+  assert.match(run.stdout, /^packages\/component-sources\/src\/catalog-records\.mjs bytes=\d+ sha256=[0-9a-f]{64} source=astryx commit=2309691dba9533635259113316a2cb14ec832933 components=\d+$/mu);
   const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
   assert.match(pkg.scripts.check, /node scripts\/check-generated-records\.mjs && node --test/u);
 });

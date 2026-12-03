@@ -53,9 +53,16 @@ test("the engine package carries no TypeScript, every import in it resolves, and
     if (name.startsWith("@ninerr/")) continue;
     assert.equal(version, lock.packages[`node_modules/${name}`].version, `${name} is the locked version, exactly`);
   }
+  assert.equal(engine.dependencies.impeccable, undefined, "impeccable is not a dependency of the engine package");
+  const thirdPartyDeps = Object.keys(engine.dependencies).filter((name) => !name.startsWith("@ninerr/")).sort();
+  assert.deepEqual(thirdPartyDeps, ["@babel/parser", "koffi", "parse5"], "only directly imported third-party runtimes are declared");
   const files = filesUnder(out);
   assert.deepEqual(files.filter((file) => file.endsWith(".ts")), [], "no TypeScript");
-  for (const file of ["LICENSE", "THIRD_PARTY_NOTICES.md", "SECURITY.md", "README.md"]) assert.ok(existsSync(join(out, file)), file);
+  for (const file of files) {
+    const relPath = file.slice(out.length).replaceAll("\\", "/").toLowerCase();
+    assert.doesNotMatch(relPath, /astryx|impeccable/u, `engine file path has no donor branding: ${relPath}`);
+  }
+  for (const file of ["LICENSE", "THIRD_PARTY_NOTICES.md", "SECURITY.md", "README.md", "THIRD_PARTY_LICENSES/META_MIT.txt"]) assert.ok(existsSync(join(out, file)), file);
   // Every relative import AND every @ninerr/* workspace import in every built module resolves.
   // Import and export statements, and dynamic imports: not text in data that only looks like one.
   const IMPORT = /^\s*(?:import|export)\b[^;\n]*?\bfrom\s*["'](\.{1,2}\/[^"'\n]+)["']|^\s*import\s*["'](\.{1,2}\/[^"'\n]+)["']|\bimport\(\s*["'](\.{1,2}\/[^"'\n]+)["']\s*\)/gmu;

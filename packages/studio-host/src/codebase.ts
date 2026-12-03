@@ -32,7 +32,7 @@ const SOURCE = /\.(?:jsx|tsx|js)$/u;
 const SKIPPED = new Set(["node_modules", "dist", "build", "out", "coverage"]);
 /**
  * The most source a scan parses, in all (P08-G11 review of #287): a real folder's components
- * are far less (the largest dogfooding folder, excalidraw's components, is 1.3 MiB), and a
+ * are far less (even large multi-component React repositories are ~1.3 MiB), and a
  * folder of built bundles would otherwise hold the host for tens of seconds. Past it, the
  * scan says it was cut short. Files a scan parsed are kept by size and time, so the next
  * scan of an unchanged folder parses nothing.

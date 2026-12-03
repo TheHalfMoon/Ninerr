@@ -45,7 +45,7 @@ const CLASSES = Object.freeze({
   set_instance_override: "write",
   reset_instance: "write",
   detach_instance: "write",
-  // Component sources' records (Meta Astryx at a pinned commit): read only, from Ninerr itself.
+  // Component library search & detail (native Ninerr blueprints and offline catalog reference records): read only.
   search_components: "read",
   get_component: "read",
   // The project's history, and the calling agent's own undo and redo.

@@ -91,22 +91,22 @@ export function createRuleAdapter(rules: RuleAdapterDimensions): DecisionAdapter
   };
 }
 
-export interface JevAdapterOptions {
+export interface ExternalClassifierAdapterOptions {
   classify?: (cells: DecisionCell[], policy: DecisionPolicy) => Promise<DecisionAdapterStatus>;
 }
 
 /**
- * Optional Jev-backed adapter seam. Without an explicitly configured
+ * Optional external classifier adapter seam. Without an explicitly configured
  * classify function it reports adapter-unavailable and never touches the
  * network. Configuring it never grants filesystem, document, or ambient
  * network authority beyond the explicit call the host supplies.
  */
-export function createJevAdapter(options: JevAdapterOptions = {}): DecisionAdapter {
+export function createExternalClassifierAdapter(options: ExternalClassifierAdapterOptions = {}): DecisionAdapter {
   return {
-    name: "jev-adapter",
+    name: "external-classifier-adapter",
     async classifyCells(cells: DecisionCell[], policy: DecisionPolicy): Promise<DecisionAdapterStatus> {
       if (!options.classify) {
-        return { status: "unavailable", reason: "Jev adapter is not configured" };
+        return { status: "unavailable", reason: "External classifier adapter is not configured" };
       }
       try {
         return await options.classify(cells, policy);

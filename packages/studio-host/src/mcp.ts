@@ -5,7 +5,7 @@ import { MCPAuthorizationError, MCPContractError, assertMCPToolSurface, classify
 import { TOKEN_NAME, TOKEN_TYPES, tokenReferences, addMode, briefProblem, compileTokens, deleteToken, designSystemOf, designSystemProblem, isCodePart, newDesignSystemProps, renameToken, setBreakpoints, setToken, textLayerOf, tokenUses } from "@ninerr/document-model";
 import { planElement, styleDeclarationProblem } from "@ninerr/renderer";
 import { LAYOUT_MODES, componentsFor, componentsOf, createComponent, detachInstance, drawsComponent, insertInstance, instanceLayers, overrideFor, resetInstance, setInstanceOverride, setLayout } from "@ninerr/canvas";
-import { NINERR_COMPONENT_CATEGORIES, RECORD_SOURCES, UI_COMPONENT_SOURCES, buildComponentOperations, getNinerrComponent, loadComponentRecords, searchComponents, searchNinerrComponents } from "@ninerr/component-sources";
+import { NINERR_COMPONENT_CATEGORIES, RECORD_SOURCES, UI_COMPONENT_SOURCES, buildComponentOperations, getNinerrComponent, hasComponentRecords, loadComponentRecords, resolveRecordSourceId, searchComponents, searchNinerrComponents } from "@ninerr/component-sources";
 import { ARCHETYPE_IDS, DOMAIN_ARCHETYPES, MOTION_PRESETS, MOTION_PRESET_IDS, MOTION_TOKENS, compileMotionReact, compileMotionStylesheet, evaluateMotionFrequency, evaluateTaste, getDomainArchetype, getSkill, lintMotionCss, listSkills, planDesignDirections, renderSkillMarkdown } from "@ninerr/design-intelligence";
 import { STANDARD_VIEWPORTS, buildCritiqueReport, diffPngBuffers, discoverBrowser, improveDesignInMemory, renderAndInspect } from "@ninerr/vision";
 import { exportAstro, exportHtml, exportJsx, exportSvelte, exportTailwind, exportVue, importJsx } from "./code.ts";
@@ -397,7 +397,7 @@ const TOOLS: Tool[] = [
         "A layer whose props hold codeExpression shows {…} code from its source: its text is only a copy, and set_text refuses it and any element holding one.",
         "Style values are CSS strings (\"24px\", \"#336699\"); null removes a property.",
         "search_design_references and get_design_reference read the local reference pack the person has chosen for this project. They change nothing, and a reference's rights say whether it may be reused. manage_references extracts offline design patterns from local HTML or CSS and creates, lists, or loads observed-inspiration-only reference packs stored strictly inside the project's references folder (zero network egress).",
-        "Library components: search_components finds native editable Ninerr components (source: \"ninerr\", 48 components across 8 categories) as well as pinned component source records (Meta Astryx) by name or purpose; get_component gives one's exact props, variants, accessibility criteria, limitations, import path and provenance. instantiate_component places any native Ninerr component into the project in one atomic undoable change (as editable layers or as a reusable component definition and instance).",
+        "Library components: search_components finds Ninerr's 48 native editable components (default, source: \"ninerr\") and 189 offline integrated component reference records (source: \"catalog\") by name or purpose; get_component gives one's exact props, variants, accessibility criteria, limitations, import path and provenance. instantiate_component places any native Ninerr component into the project in one atomic undoable change (as editable layers or as a reusable component definition and instance).",
         "Design systems: audit_design_system inspects token coverage, duplicates, unused tokens, hardcoded literal matches, and cross-mode WCAG contrast; migrate_theme atomically migrates light and dark semantic tokens, generates a WCAG AAA high-contrast mode, or configures responsive breakpoints and scoped responsive rules.",
         "Design intelligence: design_intelligence reads domain archetypes, plans multi-direction aesthetic tokens, runs brief-aware taste critique, inspects motion presets, checks motion frequency or CSS linting, and lists or renders official Ninerr skills. set_design_brief stores the structured product brief on the design system (optionally seeding a planned direction's tokens), and apply_motion attaches reduced-motion-safe keyframes and transitions to a layer stylesheet along with motion tokens.",
         "Visual assurance and critique: render_preview renders a layer inside a local zero-egress browser across responsive viewports (saving PNG screenshots and optional pixel diffs to exports/previews); critique_design returns a unified deterministic and heuristic critique across accessibility, taste, design systems, and optional live browser telemetry; improve_design runs bounded in-memory non-regressing repairs and commits at most one atomic undoable change.",
@@ -1035,7 +1035,7 @@ const TOOLS: Tool[] = [
   {
     name: "search_components",
     title: "Search library components",
-    description: "Find components from Ninerr's 48 native editable components (source: \"ninerr\") or pinned component source records (Meta Astryx) by name or purpose, such as \"date picker\", \"pricing\", or \"command palette\", optionally in one category. Gives each one's id for get_component or instantiate_component.",
+    description: "Find components from Ninerr's 48 native editable components (default, source: \"ninerr\") or 189 offline integrated component reference records (source: \"catalog\") by name or purpose, such as \"date picker\", \"pricing\", or \"command palette\", optionally in one category. Gives each one's id for get_component or instantiate_component.",
     inputSchema: object({ query: { type: "string", maxLength: 200 }, category: { type: "string", maxLength: 100 }, source: { type: "string", enum: ["ninerr", ...RECORD_SOURCES] }, limit: { type: "integer", minimum: 1, maximum: 50 } }),
     run: async (_context, given) => {
       const args = onlyArguments(given, ["query", "category", "source", "limit"]);
@@ -1043,7 +1043,8 @@ const TOOLS: Tool[] = [
       if (args.category !== undefined && (typeof args.category !== "string" || args.category.length > 100)) throw new ToolError("category is text");
       if (args.limit !== undefined && (!Number.isInteger(args.limit) || (args.limit as number) < 1 || (args.limit as number) > 50)) throw new ToolError("limit is a whole number from 1 to 50");
       const limit = Number.isInteger(args.limit) ? (args.limit as number) : 20;
-      if (args.source === "ninerr") {
+      const requestedSource = args.source ?? "ninerr";
+      if (requestedSource === "ninerr") {
         const found = searchNinerrComponents({
           query: typeof args.query === "string" ? args.query : "",
           category: typeof args.category === "string" ? args.category : "",
@@ -1061,43 +1062,44 @@ const TOOLS: Tool[] = [
           })),
         };
       }
-      const sources = args.source === undefined ? RECORD_SOURCES : [args.source];
-      if (!sources.every((id: string) => RECORD_SOURCES.includes(id))) throw new ToolError(`source is one of ninerr, ${RECORD_SOURCES.join(", ")}`);
-      const snapshots = await Promise.all(sources.map((id: string) => loadComponentRecords(id)));
-      const all = snapshots.flatMap((snapshot: any) => snapshot.components);
+      if (!hasComponentRecords(requestedSource)) throw new ToolError(`source is one of ninerr, ${RECORD_SOURCES.join(", ")}`);
+      const snapshot: any = await loadComponentRecords(requestedSource);
+      const sourceId = resolveRecordSourceId(requestedSource) ?? requestedSource;
+      const all = snapshot.components;
       const found = searchComponents(all, { query: typeof args.query === "string" ? args.query : "", category: typeof args.category === "string" ? args.category : null, limit });
       return {
         categories: [...new Set(all.map((record: any) => record.category).filter(Boolean))].sort(),
-        sources: snapshots.map((snapshot: any) => ({ id: snapshot.source, repository: snapshot.repository, commit: snapshot.commit, package: snapshot.package })),
-        components: found.map((record: any) => ({ id: record.id, name: record.name, category: record.category, partOf: record.subComponentOf, description: record.description.slice(0, 300), importPath: record.importPath, rendering: record.rendering })),
+        sources: [{ id: sourceId, repository: snapshot.repository, commit: snapshot.commit, package: snapshot.package }],
+        components: found.map((record: any) => ({ id: `${sourceId}:${record.name}`, name: record.name, category: record.category, partOf: record.subComponentOf, description: record.description.slice(0, 300), importPath: record.importPath, rendering: record.rendering })),
       };
     },
   },
   {
     name: "get_component",
     title: "Library component",
-    description: "One library component's record, by its id from search_components (including native ninerr:<id> blueprints and pinned Astryx records): its variants, tokens, accessibility criteria, guidance, and provenance.",
+    description: "One library component's record, by its id from search_components (including native ninerr:<id> blueprints and catalog:<Name> reference records): its variants, tokens, accessibility criteria, guidance, and provenance.",
     inputSchema: object({ id: { type: "string", maxLength: 300 } }, ["id"]),
     run: async (_context, given) => {
       const args = onlyArguments(given, ["id"]);
       const rawId = typeof args.id === "string" && args.id.length <= 300 ? args.id : "";
       const colon = rawId.indexOf(":");
       const source = colon > 0 ? rawId.slice(0, colon) : "";
+      const componentKey = colon > 0 ? rawId.slice(colon + 1) : "";
       if (source === "ninerr") {
-        const entry = getNinerrComponent(rawId.slice(colon + 1));
+        const entry = getNinerrComponent(componentKey);
         if (!entry) throw new ToolError("no such component; take ids from search_components");
         return {
           component: { ...entry, id: `ninerr:${entry.id}`, instantiable: true },
           provenance: { source: "ninerr", license: { spdx: "Apache-2.0" }, native: true, editable: true, importPolicy: "native-editable-blueprint" },
         };
       }
-      if (!RECORD_SOURCES.includes(source)) throw new ToolError("no such component; take ids from search_components");
+      if (!hasComponentRecords(source)) throw new ToolError("no such component; take ids from search_components");
       const snapshot: any = await loadComponentRecords(source);
-      const record = snapshot.components.find((entry: any) => entry.id === args.id);
+      const record = snapshot.components.find((entry: any) => entry.id === args.id || entry.name === componentKey);
       if (!record) throw new ToolError("no such component; take ids from search_components");
-      const catalog: any = UI_COMPONENT_SOURCES.find((entry: any) => entry.id === source);
+      const catalog: any = UI_COMPONENT_SOURCES.find((entry: any) => entry.id === snapshot.source);
       return {
-        component: record,
+        component: { ...record, id: `${source}:${record.name}`, source },
         provenance: { repository: snapshot.repository, commit: snapshot.commit, package: snapshot.package, doc: record.doc, license: snapshot.license, importPolicy: catalog?.importPolicy ?? null, rights: catalog?.rights ?? null },
       };
     },

@@ -107,7 +107,7 @@ export const MOTION_PRESETS = Object.freeze({
     easing: "var(--ease-drawer, cubic-bezier(0.32, 0.72, 0, 1))",
     properties: Object.freeze(["transform", "opacity"]),
     maxFrequency: "low",
-    summary: "Side or bottom drawer glide tuned to Apple-style deceleration curve.",
+    summary: "Side or bottom drawer glide tuned to an asymmetric ease-out deceleration curve.",
     keyframes: "@keyframes ninerr-drawer-in {\n  from { opacity: 0; transform: translateX(24px); }\n  to { opacity: 1; transform: translateX(0); }\n}",
     css: (selector) => `${selector} {\n  animation: ninerr-drawer-in var(--duration-deliberate, 300ms) var(--ease-drawer, cubic-bezier(0.32, 0.72, 0, 1)) both;\n}`,
   }),

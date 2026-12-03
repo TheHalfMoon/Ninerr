@@ -1,8 +1,9 @@
 // Design tokens from a CSS file a person chooses: the custom properties a library declares for
 // the page, read into the shape the token import plans from (light, dark and theme values by name).
 // - The page's tokens are those of :root (or html, :host) rules, and of :scope rules inside an
-//   @scope block (how Astryx's theme.css declares a theme), inside @layer blocks or none.
-// - Light and dark come from CSS light-dark() (Astryx writes every colour so) and from dark-scheme
+//   @scope block (how layered theme stylesheets declare themes), inside @layer blocks or none.
+// - Light and dark come from CSS light-dark() and from dark-scheme rules: .dark,
+//   [data-theme="dark"], and :root inside @media (prefers-color-scheme: dark).
 //   rules: .dark, [data-theme="dark"], and :root inside @media (prefers-color-scheme: dark).
 // - Rules inside any other at-rule (another media query, @supports, @container) and rules for
 //   other selectors are not the page's tokens: they are skipped and counted.
@@ -93,7 +94,7 @@ function nestedSelectors(parent, own) {
 /**
  * The tokens a CSS file declares for the page: { theme, light, dark } values by name (without the
  * leading --), `kept` (custom properties left native, with why), `skipped` (rules that are not
- * the page's tokens), and `source` ("astryx" when the file is Astryx's own CSS). Later
+ * the page's tokens), and `source` ("layered-css" when the stylesheet declares CSS `@layer` rules). Later
  * declarations replace earlier ones, as in the cascade.
  */
 export function tokensFromCss(text) {
@@ -208,6 +209,6 @@ export function tokensFromCss(text) {
     } else if (char === ";" && !current().rule) start = index + 1;
   }
   if (stack.length > 0 || quote !== null) throw new TokenCssError("The CSS has an unclosed block or string.");
-  const source = /@layer\s+astryx-|\.astryx-|--astryx-|data-astryx-theme/u.test(text) ? "astryx" : null;
+  const source = /@layer\s+[\w-]+/u.test(text) ? "layered-css" : null;
   return { theme: { ...theme }, light: { ...light }, dark: { ...dark }, kept: [...kept.values()], skipped, source };
 }

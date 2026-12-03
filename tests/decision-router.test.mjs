@@ -9,7 +9,7 @@ import {
   DecisionUnavailableError,
   DecisionValidationError,
   createDecisionRequestLedger,
-  createJevAdapter,
+  createExternalClassifierAdapter,
   createRuleAdapter,
   defaultDecisionPolicy,
   normalizeDecisionRequest,
@@ -225,9 +225,9 @@ test("failing adapter fails the route without partial decisions", async () => {
   );
 });
 
-test("unconfigured Jev adapter is unavailable and routes to review", async () => {
-  const { record } = await routeDecision(request({ inputs: ["hello"] }), { adapter: createJevAdapter() });
-  assert.equal(record.adapter, "jev-adapter");
+test("unconfigured external classifier adapter is unavailable and routes to review", async () => {
+  const { record } = await routeDecision(request({ inputs: ["hello"] }), { adapter: createExternalClassifierAdapter() });
+  assert.equal(record.adapter, "external-classifier-adapter");
   assert.equal(record.decisions.length, 2);
   for (const decision of record.decisions) {
     assert.equal(decision.abstained, true);
@@ -281,7 +281,7 @@ test("oversized batches and review overflow fail closed", async () => {
   const tiny = packDecisionCells(normalizeDecisionRequest(request({ inputs: ["a"], policy: defaultDecisionPolicy({ maxCellsPerBatch: 1 }) })));
   assert.equal(tiny.length, 2);
   await assert.rejects(
-    routeDecision(request({ inputs: ["a"], policy: defaultDecisionPolicy({ maxReviewItems: 1 }) }), { adapter: createJevAdapter() }),
+    routeDecision(request({ inputs: ["a"], policy: defaultDecisionPolicy({ maxReviewItems: 1 }) }), { adapter: createExternalClassifierAdapter() }),
     DecisionValidationError,
   );
 });

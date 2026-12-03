@@ -3,7 +3,8 @@
 // generated from its pinned source and committed beside this file (<source>-records.mjs); they are metadata, never
 // component code Ninerr runs. Records load on demand (the editor and the host import this file).
 
-/** Meta Astryx, pinned: the commit its records were generated from (docs/provenance/ASTRYX_SOURCE_AUDIT.md). */
+/** Pinned external catalog metadata snapshot (docs/provenance/ASTRYX_SOURCE_AUDIT.md). */
+export const CATALOG_RECORD_SOURCE = "catalog";
 export const ASTRYX = Object.freeze({
   id: "astryx",
   repository: "https://github.com/meta/astryx",
@@ -12,10 +13,23 @@ export const ASTRYX = Object.freeze({
 
 // The sources with records, and how to load them.
 const RECORD_SETS = Object.freeze({
-  [ASTRYX.id]: () => import("./astryx-records.mjs"),
+  [CATALOG_RECORD_SOURCE]: () => import("./catalog-records.mjs"),
+});
+const RECORD_SOURCE_ALIASES = Object.freeze({
+  [ASTRYX.id]: CATALOG_RECORD_SOURCE,
 });
 
 export const RECORD_SOURCES = Object.freeze(Object.keys(RECORD_SETS));
+
+export function resolveRecordSourceId(sourceId) {
+  if (Object.hasOwn(RECORD_SETS, sourceId)) return sourceId;
+  if (Object.hasOwn(RECORD_SOURCE_ALIASES, sourceId)) return RECORD_SOURCE_ALIASES[sourceId];
+  return null;
+}
+
+export function hasComponentRecords(sourceId) {
+  return resolveRecordSourceId(sourceId) !== null;
+}
 export const RENDERING = Object.freeze(["server-safe", "client"]);
 export const STATUSES = Object.freeze(["stable", "deprecated"]);
 export const COMPONENT_RECORD_FIELDS = Object.freeze([
@@ -62,15 +76,16 @@ export function componentRecordProblem(record, source) {
 const cache = new Map();
 /** The pinned snapshot of `sourceId`'s records: { source, repository, commit, package, license, components }. */
 export async function loadComponentRecords(sourceId) {
-  if (!Object.hasOwn(RECORD_SETS, sourceId)) throw new Error(`No component records for ${String(sourceId)}`);
-  if (!cache.has(sourceId)) {
+  const resolved = resolveRecordSourceId(sourceId);
+  if (resolved === null) throw new Error(`No component records for ${String(sourceId)}`);
+  if (!cache.has(resolved)) {
     // A load that failed is tried again next time.
-    cache.set(sourceId, RECORD_SETS[sourceId]().then((module) => module.default, (error) => {
-      cache.delete(sourceId);
+    cache.set(resolved, RECORD_SETS[resolved]().then((module) => module.default, (error) => {
+      cache.delete(resolved);
       throw error;
     }));
   }
-  return cache.get(sourceId);
+  return cache.get(resolved);
 }
 
 const words = (value) => String(value ?? "").toLowerCase().normalize("NFKC").split(/[^\p{L}\p{N}]+/u).filter(Boolean);

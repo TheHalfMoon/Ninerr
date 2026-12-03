@@ -3,12 +3,12 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import { UI_COMPONENT_SOURCES } from "../packages/component-sources/src/catalog.mjs";
-import { ASTRYX, COMPONENT_RECORD_FIELDS, RECORD_SOURCES, componentRecordProblem, loadComponentRecords, searchComponents } from "../packages/component-sources/src/records.mjs";
+import { ASTRYX, CATALOG_RECORD_SOURCE, COMPONENT_RECORD_FIELDS, RECORD_SOURCES, componentRecordProblem, loadComponentRecords, searchComponents } from "../packages/component-sources/src/records.mjs";
 
 // Meta Astryx as a first-class source (docs/provenance/ASTRYX_SOURCE_AUDIT.md): records of its
 // components at a pinned commit, in the one record schema every source uses, with its license.
 
-const snapshot = await loadComponentRecords(ASTRYX.id);
+const snapshot = await loadComponentRecords(CATALOG_RECORD_SOURCE);
 const byName = new Map(snapshot.components.map((record) => [record.name, record]));
 
 test("the records come from the pinned commit, under Astryx's MIT license", () => {
@@ -17,10 +17,10 @@ test("the records come from the pinned commit, under Astryx's MIT license", () =
   const catalog = UI_COMPONENT_SOURCES.find((source) => source.id === ASTRYX.id);
   assert.deepEqual([catalog.source, catalog.license, catalog.importPolicy, catalog.group], [ASTRYX.repository, "MIT", "allowed", "Foundation"]);
   assert.deepEqual(snapshot.license, { spdx: "MIT", copyright: catalog.copyright });
-  const license = readFileSync(new URL("../packages/component-sources/src/ASTRYX_LICENSE", import.meta.url), "utf8");
-  assert.ok(license.startsWith(`MIT License\n\n${catalog.copyright}\n`), "the license is copied beside the records");
+  const license = readFileSync(new URL("../docs/provenance/ASTRYX_LICENSE.txt", import.meta.url), "utf8");
+  assert.ok(license.startsWith(`MIT License\n\n${catalog.copyright}\n`), "the license is archived with provenance");
   assert.deepEqual(snapshot.package.name, "@astryxdesign/core");
-  assert.deepEqual(RECORD_SOURCES, [ASTRYX.id]);
+  assert.deepEqual(RECORD_SOURCES, [CATALOG_RECORD_SOURCE]);
 });
 
 test("every record is a normalized component record, and ids are unique", () => {
@@ -105,5 +105,6 @@ test("the record schema refuses what is not a record", () => {
 test("only sources with records load", async () => {
   await assert.rejects(() => loadComponentRecords("shadcn"), /No component records for shadcn/u);
   await assert.rejects(() => loadComponentRecords("__proto__"), /No component records/u);
-  assert.equal(await loadComponentRecords(ASTRYX.id), snapshot, "loaded once");
+  assert.equal(await loadComponentRecords(CATALOG_RECORD_SOURCE), snapshot, "loaded once");
+  assert.equal(await loadComponentRecords(ASTRYX.id), snapshot, "compatibility alias resolves to same snapshot");
 });

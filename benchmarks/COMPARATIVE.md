@@ -99,7 +99,7 @@ import {
   createBlindedEvaluationPack,
   runComparativeEvaluation,
   scoreBlindedEvaluationPack,
-} from "ninerr/sdk";
+} from "@thehalfmoon/ninerr/sdk";
 ```
 
 ---

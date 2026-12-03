@@ -101,7 +101,7 @@ test("import Astryx's token CSS: review it, add it in one change, and draw a lay
     await page.locator("#token-css-file").setInputFiles(fileURLToPath(new URL("./fixtures/astryx/astryx-tokens.css", import.meta.url)));
     await page.locator("#token-css-review").click();
     await page.locator("#token-css-summary").waitFor();
-    assert.equal(await page.locator("#token-css-summary").textContent(), "Astryx tokens from astryx-tokens.css: 247 new.");
+    assert.equal(await page.locator("#token-css-summary").textContent(), "Tokens from astryx-tokens.css: 247 new.");
     assert.ok((await page.locator("#token-css-kept li").allTextContents()).includes("--duration-fast: a duration: Ninerr has no motion token type"));
     assert.equal(await page.locator("#token-css-apply").textContent(), "Add 247 tokens");
     await page.locator("#token-css-apply").click();
