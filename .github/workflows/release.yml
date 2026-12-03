@@ -75,6 +75,8 @@ jobs:
           if-no-files-found: error
           overwrite: true
           retention-days: 90
+      - name: Verify release artifact identity
+        run: node scripts/identity-audit-artifacts.mjs --tarball dist/thehalfmoon-ninerr-0.1.0.tgz
       # The full gate includes the desktop shell's tests, set up exactly as in CI.
       - name: Cache the pinned Electron archive
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0

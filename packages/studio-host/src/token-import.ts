@@ -1,5 +1,5 @@
-// Design tokens from a CSS file the person chose (Astryx's astryx.css or a theme's theme.css, or
-// any CSS that declares custom properties on :root): read by tokensFromCss, planned against the
+// Design tokens from a CSS file the person chose (a theme stylesheet or any CSS that declares
+// custom properties on :root): read by tokensFromCss, planned against the project's design system
 // project's design system by the same rules as a registry item's tokens (new, same, extended,
 // conflict, refused; nothing there is overwritten), and added as one transaction the person can
 // undo. Ninerr fetches nothing: the text is the file's.
@@ -40,5 +40,5 @@ export function tokenCssOperations(document: any, request: TokenCssRequest) {
   if (plan.problem !== null) throw new StudioError(422, "token-css-refused", `Its tokens cannot be added to the design system: ${plan.problem}`);
   if (operations.length === 0) throw new StudioError(422, "no-tokens-to-add", "The file adds no token the design system does not already have.");
   const from = plan.fileName ?? "a CSS file";
-  return { plan, operations, intent: `Add ${plan.adds} token${plan.adds === 1 ? "" : "s"} from ${from}${plan.source === "astryx" ? " (Astryx)" : ""}` };
+  return { plan, operations, intent: `Add ${plan.adds} token${plan.adds === 1 ? "" : "s"} from ${from}` };
 }

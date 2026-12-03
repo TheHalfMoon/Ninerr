@@ -586,7 +586,7 @@ function targetProblem(nodes, node) {
 }
 
 /**
- * A property's id is minted once and never renamed (ADR-0005; Figma renames keys when it combines
+ * A property's id is minted once and never renamed (ADR-0005; unlike editors that rename keys when combining
  * variants, E-FG-13): a property that keeps its name keeps its id. Removing one is allowed; the
  * instances' values for it become stale.
  */

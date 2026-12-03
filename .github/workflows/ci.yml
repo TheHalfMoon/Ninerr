@@ -51,6 +51,13 @@ jobs:
         run: |
           set -euo pipefail
           npm run check 2>&1 | tee check.log
+      - name: Release artifact identity gate
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/build-engine.mjs --out dist/engine --pack
+          node scripts/identity-audit-artifacts.mjs --tarball dist/thehalfmoon-ninerr-0.1.0.tgz
+          rm -rf dist
       - name: Annotate gate-13 information (#275)
         if: always()
         shell: bash
@@ -121,6 +128,13 @@ jobs:
         run: |
           set -euo pipefail
           npm run check 2>&1 | tee check.log
+      - name: Release artifact identity gate
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/build-engine.mjs --out dist/engine --pack
+          node scripts/identity-audit-artifacts.mjs --tarball dist/thehalfmoon-ninerr-0.1.0.tgz
+          rm -rf dist
       - name: Annotate gate-13 information (#275)
         if: always()
         shell: bash

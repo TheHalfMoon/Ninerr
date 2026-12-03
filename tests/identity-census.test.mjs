@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 
 import { createHash } from "node:crypto";
 import { census, classify, loadPolicy, serialize, summarize } from "../scripts/identity-census.mjs";
+import { runArtifactIdentityAudit } from "../scripts/identity-audit-artifacts.mjs";
 
 // N0.1/N0.9 (#190): the identity census classifies every finding by the reviewed policy, and
 // the gate fails on gated categories only.
@@ -221,4 +222,37 @@ test("the repository passes the identity gate", () => {
   const gated = record.files.flatMap((file) => file.findings.filter((finding) => policy.gated.has(finding.category)).map((finding) => `${file.path} ${finding.term} (${finding.rule})`));
   assert.deepEqual(gated, []);
   assert.equal(record.gatedFindings, 0);
+});
+
+test("donor and upstream identity terms are gated on active product paths and allowed only on reviewed narrow rules", () => {
+  for (const [path, term, line] of [
+    ["packages/studio-host/src/mcp.ts", "astryx", "source: \"astryx\""],
+    ["packages/studio-web/src/app.mjs", "astryx", "Astryx UI"],
+    ["README.md", "tasteskill", "tasteskill"],
+    ["docs/MCP.md", "algorithmic-art", "algorithmic-art"],
+    ["README.md", "superdesign", "superdesign"],
+    ["docs/MCP.md", "pbakaus", "pbakaus"],
+    ["packages/renderer/src/index.mjs", "lilac", "const lilacBanner = true;"],
+  ]) {
+    const verdict = classify(policy, path, term, line);
+    assert.equal(policy.gated.has(verdict.category), true, `${path} with "${term}" must be gated`);
+  }
+
+  const externalCompat = classify(policy, "packages/component-sources/src/records.mjs", "astryx", 'repository: "https://github.com/meta/astryx",');
+  assert.equal(externalCompat.id, "external-react-interoperability");
+  assert.equal(policy.gated.has(externalCompat.category), false);
+
+  const legacyAttr = classify(policy, "packages/renderer/src/index.mjs", "lilac", 'if (attr.startsWith("data-lilac")) continue;');
+  assert.equal(legacyAttr.id, "legacy-refusals-in-code");
+  assert.equal(policy.gated.has(legacyAttr.category), false);
+});
+
+test("built engine runtime, CLI, MCP, SDK, exports, and UI pass artifact identity audit", async () => {
+  const report = await runArtifactIdentityAudit();
+  assert.deepEqual(report.issues, []);
+  assert.equal(report.UNAUTHORIZED_DONOR_BRANDING, 0);
+  assert.equal(report.mcpToolCount, 62);
+  assert.equal(report.mcpDefaultComponentSource, "ninerr");
+  assert.equal(report.skillsCount, 22);
+  assert.deepEqual(report.thirdPartyDependencies, ["@babel/parser", "koffi", "parse5"]);
 });

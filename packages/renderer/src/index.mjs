@@ -747,7 +747,7 @@ export const FRAME_SANDBOX = "allow-same-origin";
 
 // The canvas's own defaults (a base font, how a link looks) are in a cascade layer declared first,
 // so a page's own styles win over them, layered or not, as they would in a browser; an unlayered
-// default would beat every rule a page keeps in @layer (Astryx keeps all of its rules so).
+// default would beat every rule a page keeps in @layer.
 // When the system asks for reduced motion, the canvas runs no animation or transition: each ends
 // at once, as its end state. Important in the first layer, it wins over every rule of a page's
 // stylesheet, important or not, and over a layer's own style unless that style marks the motion

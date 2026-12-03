@@ -19,7 +19,7 @@ const ROOT = fileURLToPath(new URL("../", import.meta.url));
 export const CENSUS_PATH = "docs/evidence/N0_IDENTITY_CENSUS.json";
 // The artifact is the output, and the tool, its policy and its test must name every term;
 // scanning them would make the result describe the census rather than the product.
-const NOT_SCANNED = new Set([CENSUS_PATH, "scripts/identity-census.mjs", "scripts/identity-policy.json", "tests/identity-census.test.mjs"]);
+const NOT_SCANNED = new Set([CENSUS_PATH, "scripts/identity-census.mjs", "scripts/identity-policy.json", "scripts/identity-audit-artifacts.mjs", "tests/identity-census.test.mjs"]);
 const RULE_KEYS = new Set(["id", "category", "path", "terms", "line", "reason"]);
 const MAX_LINES_LISTED = 50;
 const byCodeUnit = (a, b) => (a < b ? -1 : a > b ? 1 : 0);

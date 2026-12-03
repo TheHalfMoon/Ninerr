@@ -16,7 +16,7 @@ const ASTRYX_CSS = readFileSync(new URL("./fixtures/astryx/astryx-tokens.css", i
 
 test("Astryx's token CSS: light-dark() splits into light and dark, motion and sizes stay native", () => {
   const read = tokensFromCss(ASTRYX_CSS);
-  assert.equal(read.source, "astryx");
+  assert.equal(read.source, "layered-css");
   assert.deepEqual([Object.keys(read.theme).length, Object.keys(read.light).length, Object.keys(read.dark).length, read.kept.length], [105, 142, 142, 22]);
   assert.deepEqual([read.light["color-accent"], read.dark["color-accent"]], ["#0064E0", "#0171E3"]);
   // light-dark() inside a longer value: each mode takes its own argument, every time it appears.
@@ -37,7 +37,7 @@ const THEME_CSS = readFileSync(new URL("./fixtures/astryx/theme-neutral.css", im
 
 test("an Astryx theme's tokens are its @scope root's; coarse-pointer sizes and media surfaces are not the page's", () => {
   const read = tokensFromCss(THEME_CSS);
-  assert.equal(read.source, "astryx");
+  assert.equal(read.source, "layered-css");
   assert.deepEqual([Object.keys(read.theme).length, Object.keys(read.light).length, Object.keys(read.dark).length, read.kept.length], [85, 101, 101, 20]);
   assert.deepEqual([read.light["color-accent"], read.dark["color-accent"]], ["#1b1b1b", "#f1f1f1"]);
   // Its @media (width < 1024px) and (pointer: coarse) sizes are for touch screens, not the page.
@@ -140,7 +140,7 @@ test("the person reviews Astryx's tokens, adds them in one undoable change, and 
   const { call, documentNow } = await setup(t);
   const request = { css: ASTRYX_CSS, fileName: "astryx.css" };
   const plan = await ok(call("POST", "/api/tokens/css/plan", request), "plan");
-  assert.deepEqual([plan.source, plan.fileName, plan.adds, plan.problem, plan.kept.length], ["astryx", "astryx.css", 247, null, 22]);
+  assert.deepEqual([plan.source, plan.fileName, plan.adds, plan.problem, plan.kept.length], ["layered-css", "astryx.css", 247, null, 22]);
   assert.equal((await documentNow()).revision, 0, "a review changes nothing");
   const applied = await ok(call("POST", "/api/tokens/css/apply", { ...request, token: plan.token }), "apply");
   assert.equal(applied.added, 247);

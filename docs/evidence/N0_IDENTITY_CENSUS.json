@@ -1,6 +1,6 @@
 {
   "schema": "identity-census-summary/2",
-  "filesWithFindings": 171,
+  "filesWithFindings": 207,
   "gatedFindings": 0,
   "byCategory": {
     "ACTIVE_PRODUCT_IDENTITY": 0,
@@ -9,8 +9,8 @@
     "PERSISTED_DATA": 0,
     "LEGACY_COMPATIBILITY": 98,
     "TEST_FIXTURE": 0,
-    "THIRD_PARTY_INDEPENDENT_OBLIGATION": 261,
-    "IMMUTABLE_HISTORICAL_FACT": 1032,
+    "THIRD_PARTY_INDEPENDENT_OBLIGATION": 786,
+    "IMMUTABLE_HISTORICAL_FACT": 1059,
     "REMOVE_ENTIRELY": 0
   },
   "byTerm": {
@@ -27,16 +27,26 @@
     "docling": 137,
     "design-resources": 18,
     "firecrawl": 31,
-    "impeccable": 184,
-    "ui-tars": 31
+    "impeccable": 186,
+    "ui-tars": 31,
+    "astryx": 534,
+    "tasteskill": 0,
+    "algorithmic-art": 0,
+    "superdesign": 0,
+    "ui-ux-pro-max": 0,
+    "pbakaus": 16
   },
   "byRule": {
+    "build-engine-license-copy": 1,
     "competitor-research": 50,
-    "dated-evidence": 802,
-    "donor-provenance-records": 122,
+    "dated-evidence": 813,
+    "donor-provenance-records": 125,
+    "external-react-interoperability": 26,
+    "historical-delivery-ledgers": 8,
     "independent-runtime-docling": 93,
-    "independent-runtime-impeccable": 82,
-    "independent-runtime-tests": 13,
+    "independent-runtime-impeccable": 83,
+    "independent-runtime-tests": 16,
+    "legacy-astryx-fixtures": 247,
     "legacy-identity-docs": 2,
     "legacy-identity-readers": 49,
     "legacy-identity-tests": 7,
@@ -47,7 +57,7 @@
     "provenance-agent-supervisor-firstmate": 2,
     "provenance-agent-supervisor-readme-firstmate": 1,
     "provenance-design-method-appllama": 1,
-    "provenance-history": 5,
+    "provenance-history": 9,
     "provenance-import-stack-firecrawl": 1,
     "provenance-test-agent-events": 2,
     "provenance-test-agent-runtime": 2,
@@ -57,10 +67,10 @@
     "provenance-test-delivery-governance": 1,
     "provenance-test-design-method": 4,
     "provenance-test-import-stack": 5,
-    "provenance-test-license-register": 19,
+    "provenance-test-license-register": 20,
     "public-env": 1,
-    "third-party-component-records": 2,
-    "third-party-notices": 71
+    "third-party-component-records": 214,
+    "third-party-notices": 106
   },
-  "findingsSha256": "ef290fe7d39726d86acc1635964abb172f0028d9df980ccdfb98b54dd9e4a97c"
+  "findingsSha256": "2ee62e3ceb531329bbb046e15a0e7a796adea789dcccb552d28e678893907b90"
 }

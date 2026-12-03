@@ -240,7 +240,7 @@ export function tokenTypeOf(name: string): string {
   if (/opacity|alpha/iu.test(name)) return "opacity";
   // Tailwind's type scale: --text-xs … --text-9xl.
   if (/^text-(?:\d?xs|sm|base|lg|\d?xl)$/iu.test(name)) return "fontSize";
-  // Type-scale roles name their part last (Astryx's --text-body-size, --text-body-leading).
+  // Type-scale roles name their part last (such as --text-body-size or --text-body-leading).
   if (/font-?size|^text-.+-size$/iu.test(name)) return "fontSize";
   if (/font-?weight|^text-.+-weight$/iu.test(name)) return "fontWeight";
   if (/line-?height|leading/iu.test(name)) return "lineHeight";
@@ -380,13 +380,12 @@ export function planComponentImport(folder: string, request: ComponentImportRequ
     const from = /^https:/u.test(reference) ? sourceForRegistryUrl(reference) : null;
     if (from !== null && from.importPolicy === "permission-required") blockers.push(`It needs ${reference}, from ${from.name}, which Ninerr may not import: ${from.rights}`);
   }
-  if (item.primitives.family === "mixed") blockers.push("The item uses more than one primitive family (Base UI, Radix, React Aria, Astryx); one component builds on one.");
+  if (item.primitives.family === "mixed") blockers.push("The item uses more than one primitive family; one component builds on one.");
   if (projectFamily === "mixed") blockers.push("The project already uses more than one primitive family; choose one before importing.");
   else if (item.primitives.family !== "none" && item.primitives.family !== "mixed" && projectFamily !== "none" && projectFamily !== item.primitives.family) {
     const name = (family: string) => (PRIMITIVE_FAMILIES as Record<string, string>)[family] ?? family;
-    // Astryx is a whole design system: another family's item does not become an Astryx one.
     blockers.push(projectFamily === "astryx" || item.primitives.family === "astryx"
-      ? `The project builds on ${name(projectFamily)}, and this item on ${name(item.primitives.family)}. Astryx brings its own components: use one system for a project.`
+      ? `The project builds on ${name(projectFamily)}, and this item on ${name(item.primitives.family)}. Use one standalone component system per project.`
       : `The project builds on ${name(projectFamily)}, and this item on ${name(item.primitives.family)}. Choose the item's ${projectFamily} variant.`);
   }
 
