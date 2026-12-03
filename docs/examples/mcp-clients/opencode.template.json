@@ -5,7 +5,7 @@
       "type": "local",
       "command": [
         "node",
-        "/ABSOLUTE/PATH/TO/ninerr/bin/ninerr.mjs",
+        "/ABSOLUTE/PATH/TO/@thehalfmoon/ninerr/bin/ninerr.mjs",
         "mcp"
       ],
       "enabled": true

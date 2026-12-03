@@ -18,7 +18,7 @@ Codex reads `~/.codex/config.toml`, shared by the CLI and its desktop and IDE cl
 ```toml
 [mcp_servers.ninerr]
 command = "node"
-args = ["/ABSOLUTE/PATH/TO/ninerr/bin/ninerr.mjs", "mcp"]
+args = ["/ABSOLUTE/PATH/TO/@thehalfmoon/ninerr/bin/ninerr.mjs", "mcp"]
 startup_timeout_sec = 20
 tool_timeout_sec = 150
 ```
@@ -28,7 +28,7 @@ Deleting waits up to 120 seconds for your answer, so the tool timeout is longer 
 ## Claude Code
 
 ```sh
-claude mcp add --transport stdio --scope user ninerr -- node /ABSOLUTE/PATH/TO/ninerr/bin/ninerr.mjs mcp
+claude mcp add --transport stdio --scope user ninerr -- node /ABSOLUTE/PATH/TO/@thehalfmoon/ninerr/bin/ninerr.mjs mcp
 claude mcp get ninerr
 ```
 
@@ -42,7 +42,7 @@ In your `opencode.json` (user or project), merge the `ninerr` entry under `mcp` 
 {
   "$schema": "https://opencode.ai/config.json",
   "mcp": {
-    "ninerr": { "type": "local", "command": ["node", "/ABSOLUTE/PATH/TO/ninerr/bin/ninerr.mjs", "mcp"], "enabled": true }
+    "ninerr": { "type": "local", "command": ["node", "/ABSOLUTE/PATH/TO/@thehalfmoon/ninerr/bin/ninerr.mjs", "mcp"], "enabled": true }
   }
 }
 ```

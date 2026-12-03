@@ -43,7 +43,7 @@ test("only tag pushes sign or publish, and those jobs run no repository code", (
     assert.ok(all[name].includes(TAG_ONLY), `${name} runs for pushed tags only`);
     assert.doesNotMatch(all[name], /actions\/checkout|actions\/setup-node|\bnpm\b|\bnode\b/, `${name} runs no repository or dependency code`);
   }
-  assert.doesNotMatch(all.collect, /actions\/checkout|actions\/setup-node|\bnpm\b|\bnode\b/, "collect runs no repository or dependency code");
+  assert.doesNotMatch(all.collect, /actions\/checkout|actions\/setup-node|(?<!-)\bnpm\b|\bnode\b/, "collect runs no repository or dependency code");
   // A job-level condition would skip the job on some trigger; a step's own condition (the tag check) does not.
   for (const name of ["build", "desktop", "collect"]) assert.doesNotMatch(all[name], /^    if:/m, `${name} runs on every trigger`);
   // The tag check is the one step gated on the trigger, and it refuses a tag that is not the product's version.
@@ -75,8 +75,9 @@ test("the release is a draft for an existing tag, and every collected file is si
   // One commit and one version across the set: the bundle's, which must be this run's commit and, on a tag, the tag's version.
   assert.match(all.collect, /commit=\$\(jq -r '\.sourceCommit' evidence\/MANIFEST\.json\)/);
   assert.match(all.collect, /if \[ "\$commit" != "\$GITHUB_SHA" \]; then [^\n]*exit 1; fi/);
-  assert.match(all.collect, /case "\$version" in ""\|null\) [^\n]*exit 1 ;; esac/);
+  assert.match(all.collect, /if ! printf '%s\\n' "\$version" \| grep -Eq '\^\(0\|\[1-9\]\[0-9\]\*\)\\\.\(0\|\[1-9\]\[0-9\]\*\)\\\.\(0\|\[1-9\]\[0-9\]\*\)\$'; then [^\n]*exit 1; fi/);
   assert.match(all.collect, /tag_ver_re="\^v\$\(printf '%s' "\$version" \| sed 's\/\[\.\]\//);
+  assert.match(all.collect, /\(-npm\\\.\[1-9\]\[0-9\]\*\)\?\$/);
   assert.match(all.collect, /if \[ "\$GITHUB_REF_TYPE" = tag \] && ! printf '%s\\n' "\$GITHUB_REF_NAME" \| grep -Eq "\$tag_ver_re"; then [^\n]*exit 1; fi/);
   assert.match(all.collect, /if \[ "\$\(jq -r '\.commit' "\$manifest"\)" != "\$commit" \]; then [^\n]*exit 1; fi/);
   assert.match(all.collect, /if \[ "\$\(jq -r '\.version' "\$manifest"\)" != "\$version" \]; then [^\n]*exit 1; fi/);
